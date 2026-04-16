@@ -37,8 +37,8 @@ class OthersFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         
         // Set header
-        view.findViewById<TextView>(R.id.header_title).text = "🌌 Boshqa jismlar"
-        view.findViewById<TextView>(R.id.header_subtitle).text = "Asteroidlar, kometalar va boshqalar"
+        view.findViewById<TextView>(R.id.header_title).text = getString(R.string.header_others)
+        view.findViewById<TextView>(R.id.header_subtitle).text = getString(R.string.subtitle_others)
         
         val btnFavorites = view.findViewById<android.widget.Button>(R.id.btn_favorites)
         btnFavorites.visibility = View.VISIBLE
@@ -84,7 +84,11 @@ class OthersFragment : Fragment() {
                         emptyContainer.visibility = View.VISIBLE
                         recyclerView.visibility = View.GONE
                     }
-                    Toast.makeText(requireContext(), "Xatolik: ${state.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.error_with_message, state.message),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }

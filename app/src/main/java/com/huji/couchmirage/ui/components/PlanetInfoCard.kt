@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.huji.couchmirage.catalog.CelestialBody
 import com.huji.couchmirage.ui.theme.CouchMirageTheme
+import java.util.Locale
 
 @Composable
 fun PlanetInfoCard(
@@ -73,7 +74,6 @@ fun PlanetInfoCard(
                         Spacer(modifier = Modifier.height(8.dp))
                         
                         InfoRow(label = "Radius", value = formatRadius(celestialBody.radius))
-                        InfoRow(label = "Radius", value = formatRadius(celestialBody.radius))
                         InfoRow(label = "Mass", value = celestialBody.mass ?: "")
                         
                         Spacer(modifier = Modifier.height(8.dp))
@@ -111,8 +111,8 @@ fun InfoRow(label: String, value: String) {
 
 private fun formatRadius(radius: Double): String {
     return when {
-        radius >= 1_000_000 -> String.format("%.1f mln km", radius / 1_000_000)
-        radius >= 1000 -> String.format("%.0f km", radius)
-        else -> String.format("%.1f km", radius)
+        radius >= 1_000_000 -> String.format(Locale.getDefault(), "%.1f mln km", radius / 1_000_000)
+        radius >= 1000 -> String.format(Locale.getDefault(), "%.0f km", radius)
+        else -> String.format(Locale.getDefault(), "%.1f km", radius)
     }
 }

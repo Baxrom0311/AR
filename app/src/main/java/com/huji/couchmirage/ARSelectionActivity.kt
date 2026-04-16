@@ -16,12 +16,16 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.huji.couchmirage.catalog.CelestialBody
 import com.huji.couchmirage.catalog.FirebaseRepository
+import java.util.Locale
 
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class ARSelectionActivity : AppCompatActivity() {
+
+    private val tag = "ARSelectionActivity"
+    private val maxSelectableItems = 5
 
     @Inject
     lateinit var repository: FirebaseRepository
@@ -59,7 +63,7 @@ class ARSelectionActivity : AppCompatActivity() {
             updateSelectedCount()
             loadAllItems()
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e(tag, "Failed to initialize AR selection", e)
             Toast.makeText(this, "Xatolik yuz berdi: ${e.message}", Toast.LENGTH_LONG).show()
             finish()
         }
@@ -88,17 +92,26 @@ class ARSelectionActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateSelection(itemId: String, isChecked: Boolean) {
+    private fun updateSelection(itemId: String, isChecked: Boolean): Boolean {
         if (isChecked) {
+            if (!selectedItemIds.contains(itemId) && selectedItemIds.size >= maxSelectableItems) {
+                Toast.makeText(this, "Maksimal $maxSelectableItems ta element tanlash mumkin", Toast.LENGTH_SHORT).show()
+                return false
+            }
             selectedItemIds.add(itemId)
         } else {
             selectedItemIds.remove(itemId)
         }
         updateSelectedCount()
+        return true
     }
 
     private fun updateSelectedCount() {
-        selectedCountText.text = "${selectedItemIds.size} ta tanlandi"
+        selectedCountText.text = getString(
+            R.string.selected_count_format,
+            selectedItemIds.size,
+            maxSelectableItems
+        )
         btnCompare.isEnabled = selectedItemIds.size >= 2
     }
 
@@ -119,7 +132,7 @@ class ARSelectionActivity : AppCompatActivity() {
     // Adapter
     inner class SelectionAdapter(
         private val items: List<CelestialBody>,
-        private val onItemChecked: (String, Boolean) -> Unit
+        private val onItemChecked: (String, Boolean) -> Boolean
     ) : RecyclerView.Adapter<SelectionAdapter.ViewHolder>() {
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -144,9 +157,16 @@ class ARSelectionActivity : AppCompatActivity() {
 
             holder.checkbox.setOnCheckedChangeListener(null)
             holder.checkbox.isChecked = selectedItemIds.contains(item.id)
-            holder.checkbox.setOnCheckedChangeListener { _, isChecked ->
-                onItemChecked(item.id, isChecked)
+            lateinit var listener: android.widget.CompoundButton.OnCheckedChangeListener
+            listener = android.widget.CompoundButton.OnCheckedChangeListener { _, isChecked ->
+                val accepted = onItemChecked(item.id, isChecked)
+                if (!accepted) {
+                    holder.checkbox.setOnCheckedChangeListener(null)
+                    holder.checkbox.isChecked = selectedItemIds.contains(item.id)
+                    holder.checkbox.setOnCheckedChangeListener(listener)
+                }
             }
+            holder.checkbox.setOnCheckedChangeListener(listener)
 
             holder.itemView.setOnClickListener {
                 holder.checkbox.toggle()
@@ -157,9 +177,9 @@ class ARSelectionActivity : AppCompatActivity() {
 
         private fun formatRadius(radius: Double): String {
             return when {
-                radius >= 1_000_000 -> String.format("%.1f mln km", radius / 1_000_000)
-                radius >= 1000 -> String.format("%.0f km", radius)
-                else -> String.format("%.1f km", radius)
+                radius >= 1_000_000 -> String.format(Locale.getDefault(), "%.1f mln km", radius / 1_000_000)
+                radius >= 1000 -> String.format(Locale.getDefault(), "%.0f km", radius)
+                else -> String.format(Locale.getDefault(), "%.1f km", radius)
             }
         }
     }

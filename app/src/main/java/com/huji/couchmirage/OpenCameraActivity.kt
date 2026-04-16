@@ -1,5 +1,6 @@
 package com.huji.couchmirage
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -11,10 +12,15 @@ import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.graphics.createBitmap
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.ar.core.ArCoreApk
 import com.google.ar.core.Config
 import com.google.ar.core.Plane
+import com.google.ar.core.Point
 import com.google.ar.core.Pose
 import com.huji.couchmirage.catalog.ItemDetailsActivity
 import com.huji.couchmirage.utils.ARScaleHelper
@@ -30,7 +36,6 @@ import java.io.File
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import java.util.concurrent.atomic.AtomicBoolean
-import io.github.sceneview.math.toFloat3
 import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
 
@@ -66,26 +71,42 @@ class OpenCameraActivity : AppCompatActivity() {
     private var lastInsideWarningMs = 0L
     private var autoPlaceRequested = false
     private var autoPlaceDone = false
+    private var isRepositionMode = false
+    private var placementRequestId = 0
+    private val studioLightNodes = mutableListOf<Node>()
+    private val studioLightEntities = mutableListOf<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.open_camera)
+
+        setupClearButton() 
+        setupPlaceButton()
+        setupScreenshotButton()
+        checkIntentForModel()
+
+        if (!isArSupportedOnDevice()) {
+            Toast.makeText(this, "Qurilmada ARCore qo'llab-quvvatlanmaydi", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
 
         if (checkCameraPermission()) {
             initializeAR()
         } else {
             requestCameraPermission()
         }
-        
-        setupClearButton() 
-        setupPlaceButton()
-        setupScreenshotButton()
-        
-        checkIntentForModel()
     }
     
     private fun checkCameraPermission(): Boolean {
         return ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isArSupportedOnDevice(): Boolean {
+        return when (ArCoreApk.getInstance().checkAvailability(this)) {
+            ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE -> false
+            else -> true
+        }
     }
     
     private fun requestCameraPermission() {
@@ -108,13 +129,18 @@ class OpenCameraActivity : AppCompatActivity() {
         }
     }
     
+    @SuppressLint("ClickableViewAccessibility")
     private fun initializeAR() {
         try {
             sceneView = findViewById(R.id.fragment)
             
-            sceneView.configureSession { _, config ->
+            sceneView.configureSession { session, config ->
                  config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-                 config.depthMode = Config.DepthMode.AUTOMATIC
+                 config.depthMode = if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                     Config.DepthMode.AUTOMATIC
+                 } else {
+                     Config.DepthMode.DISABLED
+                 }
                  config.focusMode = Config.FocusMode.AUTO
                  config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
             }
@@ -123,18 +149,24 @@ class OpenCameraActivity : AppCompatActivity() {
             setupStudioLighting()
             
             sceneView.setOnTouchListener { _, event ->
-                // ... (existing touch listener) ...
-                if (event.action == MotionEvent.ACTION_UP) {
-                    val frame = sceneView.frame
-                    val hitResult = frame?.hitTest(event)?.firstOrNull()
-                    
-                    if (hitResult != null) {
-                        val anchor = hitResult.createAnchor()
-                        placeModel(anchor, isAir = false)
-                    }
+                if (event.action == MotionEvent.ACTION_UP && event.pointerCount == 1) {
+                    val canReplaceByTap = placedModelNode == null || isRepositionMode
+                    if (!canReplaceByTap) return@setOnTouchListener false
+
+                    val frame = sceneView.frame ?: return@setOnTouchListener false
+                    val hitResult = frame.hitTest(event).firstOrNull { hit ->
+                        val trackable = hit.trackable
+                        (trackable is Plane && trackable.isPoseInPolygon(hit.hitPose)) ||
+                            (trackable is Point && trackable.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL)
+                    } ?: return@setOnTouchListener false
+
+                    val anchor = hitResult.createAnchor()
+                    placeModel(anchor, isAir = false)
+                    isRepositionMode = false
+                    sceneView.performClick()
                     return@setOnTouchListener true
                 }
-                return@setOnTouchListener true
+                return@setOnTouchListener false
             }
 
             // Instructions logic
@@ -143,28 +175,34 @@ class OpenCameraActivity : AppCompatActivity() {
             
             // Instructions visibility loop
             lifecycleScope.launch {
-                while (isActive) {
-                    delay(500)
-                    if (placedModelNode != null) {
-                        if (instructionView?.visibility == View.VISIBLE) {
-                            instructionView.visibility = View.GONE
-                        }
-                        continue
-                    }
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (isActive) {
+                        delay(500)
 
-                    val frame = sceneView.frame ?: continue
-                    val planes = frame.getUpdatedTrackables(Plane::class.java)
-                    // Check if any plane is TRACKING
-                    val allPlanes = sceneView.session?.getAllTrackables(Plane::class.java)
-                    val isTracking = allPlanes?.any { it.trackingState == com.google.ar.core.TrackingState.TRACKING } == true
-                    
-                    if (isTracking) {
-                        if (instructionView?.visibility == View.VISIBLE) {
-                             instructionView.visibility = View.GONE
+                        if (placedModelNode != null) {
+                            if (instructionView?.visibility == View.VISIBLE) {
+                                instructionView.visibility = View.GONE
+                            }
+                            monitorInsideModel()
+                            continue
                         }
-                    } else {
-                        if (instructionView?.visibility != View.VISIBLE) {
-                             instructionView?.visibility = View.VISIBLE
+
+                        tryAutoPlaceModel()
+
+                        // Check if any plane is TRACKING
+                        val allPlanes = sceneView.session?.getAllTrackables(Plane::class.java)
+                        val isTracking = allPlanes?.any {
+                            it.trackingState == com.google.ar.core.TrackingState.TRACKING
+                        } == true
+
+                        if (isTracking) {
+                            if (instructionView?.visibility == View.VISIBLE) {
+                                instructionView.visibility = View.GONE
+                            }
+                        } else {
+                            if (instructionView?.visibility != View.VISIBLE) {
+                                instructionView?.visibility = View.VISIBLE
+                            }
                         }
                     }
                 }
@@ -178,8 +216,11 @@ class OpenCameraActivity : AppCompatActivity() {
 
     private fun setupStudioLighting() {
         try {
+            clearStudioLighting()
+
             // 1. Key Light (Main Sun) - Bright, from top-right-front
             val keyLightEntity = EntityManager.get().create()
+            studioLightEntities.add(keyLightEntity)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(1.0f, 1.0f, 1.0f)
                 .intensity(110000.0f) // Very bright
@@ -187,27 +228,35 @@ class OpenCameraActivity : AppCompatActivity() {
                 .castShadows(true)
                 .build(sceneView.engine, keyLightEntity)
             
-            sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, keyLightEntity))
+            val keyLightNode = Node(sceneView.engine, keyLightEntity)
+            sceneView.addChildNode(keyLightNode)
+            studioLightNodes.add(keyLightNode)
 
             // 2. Fill Light (Softener) - Softer, from left
             val fillLightEntity = EntityManager.get().create()
+            studioLightEntities.add(fillLightEntity)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(0.9f, 0.9f, 1.0f) // Slightly cool
                 .intensity(50000.0f) 
                 .direction(1.0f, -0.5f, -0.5f) // From left-side
                 .castShadows(false)
                 .build(sceneView.engine, fillLightEntity)
-            sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, fillLightEntity))
+            val fillLightNode = Node(sceneView.engine, fillLightEntity)
+            sceneView.addChildNode(fillLightNode)
+            studioLightNodes.add(fillLightNode)
 
             // 3. Back Light (Rim) - Separates model from background
             val backLightEntity = EntityManager.get().create()
+            studioLightEntities.add(backLightEntity)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(1.0f, 0.9f, 0.8f) // Slightly warm
                 .intensity(60000.0f)
                 .direction(0.0f, -1.0f, 1.0f) // From behind/top
                 .castShadows(false)
                 .build(sceneView.engine, backLightEntity)
-            sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, backLightEntity))
+            val backLightNode = Node(sceneView.engine, backLightEntity)
+            sceneView.addChildNode(backLightNode)
+            studioLightNodes.add(backLightNode)
             
             Log.d(TAG, "Studio lighting setup complete")
         } catch (e: Exception) {
@@ -215,8 +264,39 @@ class OpenCameraActivity : AppCompatActivity() {
         }
     }
 
+    private fun clearStudioLighting() {
+        if (::sceneView.isInitialized) {
+            studioLightNodes.toList().forEach { lightNode ->
+                try {
+                    sceneView.removeChildNode(lightNode)
+                    lightNode.destroy()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to clear light node", e)
+                }
+            }
+        }
+        studioLightNodes.clear()
+
+        studioLightEntities.toList().forEach { entity ->
+            try {
+                EntityManager.get().destroy(entity)
+            } catch (_: Exception) {
+            }
+        }
+        studioLightEntities.clear()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        if (::sceneView.isInitialized) {
+            onClear()
+            clearStudioLighting()
+            try {
+                sceneView.destroy()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to destroy AR scene", e)
+            }
+        }
         placedModelNode = null
         anchorNode = null
     }
@@ -231,9 +311,14 @@ class OpenCameraActivity : AppCompatActivity() {
             if (intent.getBooleanExtra("auto_place", false)) {
                 autoPlaceRequested = true
                 autoPlaceDone = false
-                tryAutoPlaceModel()
+                attemptAutoPlaceIfReady()
             }
         }
+    }
+
+    private fun attemptAutoPlaceIfReady() {
+        if (!::sceneView.isInitialized) return
+        tryAutoPlaceModel()
     }
 
     private fun resolveModelFileFromIntent(): File? {
@@ -246,7 +331,7 @@ class OpenCameraActivity : AppCompatActivity() {
 
         // 1. Try treating it as a full absolute path
         val asFile = File(modelFilename)
-        if (asFile.exists() && asFile.isFile) {
+        if (asFile.exists() && asFile.isFile && asFile.length() > 0) {
              return asFile
         }
 
@@ -255,7 +340,7 @@ class OpenCameraActivity : AppCompatActivity() {
         val cacheSubDir = File(cacheDir, "models")
         val candidate = File(cacheSubDir, simpleName)
         
-        if (candidate.exists() && candidate.isFile) {
+        if (candidate.exists() && candidate.isFile && candidate.length() > 0) {
             return candidate
         }
         
@@ -264,6 +349,7 @@ class OpenCameraActivity : AppCompatActivity() {
     }
 
     private fun placeModelInAir() {
+         if (!::sceneView.isInitialized) return
          val frame = sceneView.frame ?: return
          val session = sceneView.session ?: return
 
@@ -313,7 +399,9 @@ class OpenCameraActivity : AppCompatActivity() {
         val modelFile = file ?: return
         if (!isModelLoaded) return
 
-        onClear()
+        placementRequestId += 1
+        val requestId = placementRequestId
+        onClear(invalidatePlacementRequest = false)
 
         val currentAnchorNode = existingAnchorNode ?: if (anchor != null) {
              val node = AnchorNode(sceneView.engine, anchor)
@@ -328,70 +416,74 @@ class OpenCameraActivity : AppCompatActivity() {
             try {
                 // Use named argument 'file' to ensure Sceneview treats it as a file, not asset
                 val modelInstance = sceneView.modelLoader.createModelInstance(file = modelFile)
-                if (modelInstance != null) {
-                    runOnUiThread {
-                        findViewById<View>(R.id.instruction_container)?.visibility = View.GONE
-                    }
-                    val modelNode = ModelNode(
-                        modelInstance = modelInstance,
-                        scaleToUnits = null
-                    )
-                     modelNode.isShadowCaster = !isAir
-                     modelNode.isShadowReceiver = !isAir
-                     modelNode.isTouchable = true
-                     modelNode.isPositionEditable = true
-                     modelNode.isRotationEditable = true
-                     modelNode.isScaleEditable = true
-                     
-                     currentAnchorNode.addChildNode(modelNode)
-                     placedModelNode = modelNode
-                     
-                     val maxExtent = ARScaleHelper.extractModelExtent(modelNode)
-                     val targetDiameter = ARScaleHelper.adaptiveTargetSize(
-                        baseSize = TARGET_MODEL_DIAMETER_M,
-                        maxAdaptiveSize = MAX_ADAPTIVE_TARGET_DIAMETER_M,
-                        smallestScreenWidthDp = resources.configuration.smallestScreenWidthDp
-                     )
-                     
-                     var finalScale = ARScaleHelper.computeSafeScale(
+                if (requestId != placementRequestId || anchorNode != currentAnchorNode) return@launch
+                runOnUiThread {
+                    findViewById<View>(R.id.instruction_container)?.visibility = View.GONE
+                }
+                val modelNode = ModelNode(
+                    modelInstance = modelInstance,
+                    scaleToUnits = null
+                )
+                 modelNode.isShadowCaster = !isAir
+                 modelNode.isShadowReceiver = !isAir
+                 modelNode.isTouchable = true
+                 modelNode.isPositionEditable = true
+                 modelNode.isRotationEditable = true
+                 modelNode.isScaleEditable = true
+                 
+                 currentAnchorNode.addChildNode(modelNode)
+                 placedModelNode = modelNode
+                 
+                 val maxExtent = ARScaleHelper.extractModelExtent(modelNode)
+                 val targetDiameter = ARScaleHelper.adaptiveTargetSize(
+                    baseSize = TARGET_MODEL_DIAMETER_M,
+                    maxAdaptiveSize = MAX_ADAPTIVE_TARGET_DIAMETER_M,
+                    smallestScreenWidthDp = resources.configuration.smallestScreenWidthDp
+                 )
+                 
+                 var finalScale = ARScaleHelper.computeSafeScale(
+                    modelExtent = maxExtent,
+                    targetDiameter = targetDiameter,
+                    minScale = MIN_NODE_SCALE,
+                    maxScale = MAX_NODE_SCALE,
+                    fallbackScale = FALLBACK_NODE_SCALE,
+                    invalidExtentThreshold = INVALID_EXTENT_THRESHOLD
+                )
+                
+                val cameraDist = cameraDistanceToNode(currentAnchorNode)
+                if (cameraDist != null) {
+                     val maxScaleByDistance = ARScaleHelper.maxScaleAllowedByCameraDistance(
+                        cameraDistance = cameraDist,
                         modelExtent = maxExtent,
-                        targetDiameter = targetDiameter,
+                        cameraSafetyMargin = CAMERA_MODEL_SAFETY_MARGIN_M,
+                        minAllowedRadius = MIN_ALLOWED_MODEL_RADIUS_M,
                         minScale = MIN_NODE_SCALE,
                         maxScale = MAX_NODE_SCALE,
-                        fallbackScale = FALLBACK_NODE_SCALE,
                         invalidExtentThreshold = INVALID_EXTENT_THRESHOLD
                     )
-                    
-                    val cameraDist = cameraDistanceToNode(currentAnchorNode)
-                    if (cameraDist != null) {
-                         val maxScaleByDistance = ARScaleHelper.maxScaleAllowedByCameraDistance(
-                            cameraDistance = cameraDist,
-                            modelExtent = maxExtent,
-                            cameraSafetyMargin = CAMERA_MODEL_SAFETY_MARGIN_M,
-                            minAllowedRadius = MIN_ALLOWED_MODEL_RADIUS_M,
-                            minScale = MIN_NODE_SCALE,
-                            maxScale = MAX_NODE_SCALE,
-                            invalidExtentThreshold = INVALID_EXTENT_THRESHOLD
-                        )
-                        finalScale = minOf(finalScale, maxScaleByDistance)
-                    }
-                    
-                    modelNode.scale = Scale(finalScale)
-                    modelNode.editableScaleRange = MIN_NODE_SCALE..MAX_NODE_SCALE
-                    
-                    placedModelRadiusM = ARScaleHelper.estimateRenderedRadius(
-                        modelExtent = maxExtent,
-                        scale = finalScale,
-                        fallbackDiameter = targetDiameter,
-                        minAllowedRadius = MIN_ALLOWED_MODEL_RADIUS_M,
-                        invalidExtentThreshold = INVALID_EXTENT_THRESHOLD
-                    )
-
-                    findViewById<View>(R.id.clear)?.visibility = View.VISIBLE
+                    finalScale = minOf(finalScale, maxScaleByDistance)
                 }
+                
+                modelNode.scale = Scale(finalScale)
+                modelNode.editableScaleRange = MIN_NODE_SCALE..MAX_NODE_SCALE
+                
+                placedModelRadiusM = ARScaleHelper.estimateRenderedRadius(
+                    modelExtent = maxExtent,
+                    scale = finalScale,
+                    fallbackDiameter = targetDiameter,
+                    minAllowedRadius = MIN_ALLOWED_MODEL_RADIUS_M,
+                    invalidExtentThreshold = INVALID_EXTENT_THRESHOLD
+                )
+
+                findViewById<View>(R.id.clear)?.visibility = View.VISIBLE
+                isRepositionMode = false
             } catch (e: Exception) {
+                if (requestId != placementRequestId) return@launch
                 Log.e(TAG, "Failed to load model", e)
                 Toast.makeText(this@OpenCameraActivity, "Model yuklanmadi", Toast.LENGTH_SHORT).show()
+                if (modelFile.absolutePath.startsWith(File(cacheDir, "models").absolutePath)) {
+                    runCatching { modelFile.delete() }
+                }
                 onClear()
             }
         }
@@ -419,7 +511,10 @@ class OpenCameraActivity : AppCompatActivity() {
         Toast.makeText(this, "Siz model ichida qolib ketdingiz, orqaga yuring", Toast.LENGTH_SHORT).show()
     }
 
-    private fun onClear() {
+    private fun onClear(invalidatePlacementRequest: Boolean = true) {
+        if (invalidatePlacementRequest) {
+            placementRequestId += 1
+        }
         anchorNode?.let {
             sceneView.removeChildNode(it)
             it.destroy()
@@ -427,13 +522,19 @@ class OpenCameraActivity : AppCompatActivity() {
         anchorNode = null
         placedModelNode = null
         placedModelRadiusM = 0f
+        isRepositionMode = false
         findViewById<View>(R.id.clear)?.visibility = View.GONE
     }
     
     private fun setupPlaceButton() {
         val placeBtn = findViewById<FloatingActionButton>(R.id.fab_place)
         placeBtn.setOnClickListener {
-             placeModelInAir()
+            if (placedModelNode == null) {
+                placeModelInAir()
+            } else {
+                isRepositionMode = true
+                Toast.makeText(this, "Yangi joyni bosing", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -453,21 +554,35 @@ class OpenCameraActivity : AppCompatActivity() {
     }
     
     private fun takeScreenshot() {
-        val view = sceneView
-        val bitmap = android.graphics.Bitmap.createBitmap(
-            view.width,
-            view.height,
-            android.graphics.Bitmap.Config.ARGB_8888
-        )
-        val handlerThread = android.os.HandlerThread("PixelCopier")
-        handlerThread.start()
-        val threadClosed = AtomicBoolean(false)
-        val closeThread = {
-            if (threadClosed.compareAndSet(false, true)) {
-                handlerThread.quitSafely()
-            }
+        if (!::sceneView.isInitialized) {
+            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            return
         }
+
+        val view = sceneView
+        if (view.width <= 0 || view.height <= 0) {
+            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        var handlerThread: android.os.HandlerThread? = null
+
         try {
+            val bitmap = createBitmap(
+                view.width,
+                view.height,
+                android.graphics.Bitmap.Config.ARGB_8888
+            )
+            val pixelCopyThread = android.os.HandlerThread("PixelCopier")
+            handlerThread = pixelCopyThread
+            pixelCopyThread.start()
+            val threadClosed = AtomicBoolean(false)
+            val closeThread = {
+                if (threadClosed.compareAndSet(false, true)) {
+                    pixelCopyThread.quitSafely()
+                }
+            }
+
             android.view.PixelCopy.request(view, bitmap, { copyResult ->
                 try {
                     if (copyResult == android.view.PixelCopy.SUCCESS) {
@@ -482,11 +597,11 @@ class OpenCameraActivity : AppCompatActivity() {
                 } finally {
                     closeThread()
                 }
-            }, android.os.Handler(handlerThread.looper))
+            }, android.os.Handler(pixelCopyThread.looper))
         } catch (e: Exception) {
-            closeThread()
+            handlerThread?.quitSafely()
             Log.e(TAG, "PixelCopy request failed", e)
-             Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
         }
     }
     
@@ -504,6 +619,8 @@ class OpenCameraActivity : AppCompatActivity() {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
                 }
                 Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
+            } ?: run {
+                Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error saving screenshot", e)
@@ -512,7 +629,10 @@ class OpenCameraActivity : AppCompatActivity() {
     }
 
     private fun tryAutoPlaceModel() {
+        if (!::sceneView.isInitialized) return
         if (!autoPlaceRequested || autoPlaceDone || file == null) return
+        if (!checkCameraPermission()) return
+
         val session = sceneView.session ?: return
         if (session.getAllTrackables(Plane::class.java).isNotEmpty()) {
              autoPlaceDone = true

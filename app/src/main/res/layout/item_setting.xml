@@ -14,7 +14,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="Setting Title"
+        android:text="@string/setting_title_placeholder"
         android:textSize="16sp"
         android:textColor="@color/text_primary"/>
 
@@ -22,6 +22,7 @@
         android:layout_width="20dp"
         android:layout_height="20dp"
         android:src="@drawable/ic_arrow_forward_black_24dp"
+        android:contentDescription="@string/content_desc_setting_arrow"
         app:tint="@color/text_secondary"/>
 
 </LinearLayout>

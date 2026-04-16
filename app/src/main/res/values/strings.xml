@@ -1,69 +1,91 @@
 <resources>
     <string name="app_name">Astronomy AR</string>
-    <string name="measure">o\'lchash</string>
-    <string name="free_measurement">bepul o\'lchash</string>
-    <string name="square_measurments">kvadrat o\'lchovlar</string>
-    <string name="bottom_transient_bar_behavior">com.tunjid.androidx.material.behavior.BottomTransientBarBehavior</string>
     <string name="clear">clear</string>
-
-    <string name="red_advise_1">Aim the camera on a textured surface (either horizontal or vertical)</string>
-    <string name="red_advise_2">"Select appropriate distance\n (0.5m - 3m)"</string>
-    <string name="red_advise_3">Make sure the lighting is good</string>
-    <string name="red_advise_4">Move the camera farther / closer to the surface</string>
-    <string name="red_advise_5">Try to change the viewing angle</string>
-    <string name="red_advise_6">Try to recognize another surface</string>
-
-    <string name="yellow_advise_1">Press the Ruler button</string>
-    <string name="yellow_advise_2">Select width</string>
-    <string name="yellow_advise_3">Select length</string>
-    <string name="yellow_advise_4">Select height</string>
-    <string name="yellow_advise_5">Press confirm</string>
-
-    <string name="green_advise_1">Press the Search button</string>
-    <string name="green_advise_2">Press the Ruler button to reset</string>
     <string name="camera_load_animation_text">Boshlash uchun telefonni harakatlantiring</string>
     <string name="default_text">Ma\'lumot yo\'q</string>
-    <string name="item_category_title">KATEGORIYA</string>
-    <string name="item_model_title">MODEL NOMI</string>
-    <string name="item_summary_title">Qisqacha ma\'lumot</string>
-    <string name="item_description_title">Tavsif</string>
-    <string name="item_good_to_know_title">Bilish foydali</string>
-
-    <string name="welcome_message">Welcome to \nAstronomy AR</string>
-
-    <string-array name="arcore_welcome_buttons">
-        <item>@string/welcome_message</item>
-    </string-array>
-
-    <string name="info_textured">Use flat textured surfaces, as they are more visible to the app.</string>
-    <string name="info_move_short">Move the camera</string>
-    <string name="how_to_recognize_surfaces">How to recognize surfaces?</string>
-    <string name="about_app">Explore the solar system in augmented reality! View planets, moons, and stars in real 3D.</string>
-    <string name="how_app_works">It utilizes the ARCore and Sceneform libraries by google to generate virtual surface plane onto your floor.
-        Then the surface can be measured to generate 3d measurements and place 3D models</string>
-
-    <!-- Common UI strings (#18 - moved from hardcoded) -->
-    <string name="select_minimum_two">Kamida 2 ta element tanlang</string>
-    <string name="model_loaded">Model yuklandi</string>
-    <string name="model_loading_error">Model yuklanmadi</string>
-    <string name="move_phone_to_detect">Joylarni aniqlash uchun telefonni harakatlantiring va ekranga bosing</string>
-    <string name="inside_model_warning">Siz model ichida qoldingiz, orqaga yuring</string>
-    <string name="select_planet_first">Avval sayyora tanlang</string>
-    <string name="placed_in_air">Sayyoralar havoda joylashtirildi!</string>
-    <string name="loading_error">Ma\'lumotlarni yuklashda xatolik</string>
-    <string name="favorite_added">Sevimlilar ro\'yxatiga qo\'shildi</string>
-    <string name="favorite_removed">Sevimlilardan olib tashlandi</string>
-    <string name="no_favorites">Sevimli elementlar topilmadi</string>
-    <string name="move_camera">Kamerani harakatga keltiring</string>
-    <string name="model_auto_scaled">Model juda katta edi, avtomatik kichraytirildi</string>
-    <string name="invalid_model_url">Noto\'g\'ri model URL: %s</string>
-    <string name="select_planets">Sayyoralarni tanlang</string>
-    <string name="add_button">Qo\'shish</string>
-    <string name="cancel_button">Bekor</string>
-    <string name="error_prefix">Xatolik: %s</string>
     <string name="camera_permission_required">AR uchun kamera ruxsati kerak</string>
-    <string name="ar_init_failed">AR ishga tushirilmadi: %s</string>
     <string name="no_3d_model">3D model mavjud emas</string>
     <string name="more_info_wiki">Batafsil (Wiki)</string>
+    <string name="ar_view_title">AR ko\'rish</string>
+    <string name="add_planet">➕ Sayyora qo\'shish</string>
+    <string name="place_in_space">🚀 Fazoga joylashtirish</string>
+    <string name="scale_label">O\'lcham:</string>
+    <string name="scale_default">1.0x</string>
+    <string name="ar_compare_title">AR Solishtirish</string>
+    <string name="selected_count_initial">0 ta tanlandi</string>
+    <string name="compare_instruction">Solishtirmoqchi bo\'lgan jismlarni tanlang (kamida 2 ta)</string>
+    <string name="view_in_ar_button">AR\'da Ko\'rish</string>
+    <string name="home_header_title">🌌 Astronomy AR</string>
+    <string name="home_header_subtitle">Koinotni kashf eting</string>
+    <string name="categories">Kategoriyalar</string>
+    <string name="categories_not_found">Kategoriyalar topilmadi</string>
+    <string name="favorites_title">Sevimlilar</string>
+    <string name="favorites_title_with_emoji">Sevimlilar ❤️</string>
+    <string name="favorites_empty">Sevimlilar bo\'sh</string>
+    <string name="favorites_hint">Elementlarni ❤️ bosib saqlang</string>
+    <string name="generic_error_happened">Xatolik yuz berdi</string>
+    <string name="generic_error_short">Xatolik</string>
+    <string name="category_placeholder">Kategoriya</string>
+    <string name="description_placeholder_short">Tavsif</string>
+    <string name="setting_title_placeholder">Sozlama</string>
+    <string name="planet_name_placeholder">Sayyora nomi</string>
+    <string name="planet_type_placeholder">Sayyora</string>
+    <string name="body_name_placeholder">Jism nomi</string>
+    <string name="radius_placeholder">Radius: 6371 km</string>
+    <string name="model_preview_title">3D Preview</string>
+    <string name="model_preview_scale_label">O\'lcham (Scale):</string>
+    <string name="model_preview_scale_default">0.30x</string>
+    <string name="scale_small">Kichik</string>
+    <string name="scale_medium">O\'rtacha</string>
+    <string name="scale_large">Katta</string>
+    <string name="model_preview_hint">💡 Ikki barmoq bilan zoom qiling yoki slider bilan o\'lchamni sozlang</string>
+    <string name="nav_home">Bosh sahifa</string>
+    <string name="nav_ar">AR</string>
+    <string name="nav_favorites">Sevimlilar</string>
+    <string name="nav_settings">Sozlamalar</string>
+    <string name="item_details_view_in_ar">ARda ko\'rish</string>
+    <string name="item_details_preview_3d">3D Preview</string>
+    <string name="item_details_name_placeholder">Sayyora nomi</string>
+    <string name="item_details_description_label">Description</string>
+    <string name="item_details_description_placeholder">Description text goes here…</string>
+    <string name="item_details_data_label">Astronomical Data</string>
+    <string name="item_details_data_placeholder">Radius: 0km\nMass: 0kg</string>
+    <string name="item_details_more_info">More info</string>
+    <string name="selected_count_format">%1$d/%2$d ta tanlandi</string>
+    <string name="version_format">Versiya %1$s</string>
+    <string name="version_default_label">Versiya</string>
+    <string name="header_planets">🪐 Sayyoralar</string>
+    <string name="subtitle_planets">Quyosh sistemasidagi sayyoralar</string>
+    <string name="header_stars">⭐ Yulduzlar</string>
+    <string name="subtitle_stars">Quyosh va boshqa yulduzlar</string>
+    <string name="header_moons">🌙 Yo\'ldoshlar</string>
+    <string name="subtitle_moons">Sayyoralar atrofidagi yo\'ldoshlar</string>
+    <string name="header_others">🌌 Boshqa jismlar</string>
+    <string name="subtitle_others">Asteroidlar, kometalar va boshqalar</string>
+    <string name="error_with_message">Xatolik: %1$s</string>
+    <string name="empty_icon_telescope">🔭</string>
+    <string name="content_desc_back">Orqaga</string>
+    <string name="content_desc_favorite">Sevimlilarga qo\'shish</string>
+    <string name="content_desc_ar_button">ARda ochish</string>
+    <string name="content_desc_preview_button">3D ko\'rish</string>
+    <string name="content_desc_place_model">Modelni joylashtirish</string>
+    <string name="content_desc_take_photo">Skrinshot olish</string>
+    <string name="content_desc_clear_scene">Sahnadagi modelni tozalash</string>
+    <string name="content_desc_scale_down">O\'lchamni kamaytirish</string>
+    <string name="content_desc_scale_up">O\'lchamni oshirish</string>
+    <string name="content_desc_info">Ma\'lumot</string>
+    <string name="content_desc_help">Yordam</string>
+    <string name="content_desc_favorites_icon">Sevimlilar belgisi</string>
+    <string name="content_desc_favorites_empty_icon">Sevimlilar bo\'sh belgisi</string>
+    <string name="content_desc_settings_icon">Sozlamalar belgisi</string>
+    <string name="content_desc_category_icon">Kategoriya belgisi</string>
+    <string name="content_desc_item_image">Jism rasmi</string>
+    <string name="content_desc_chip_image">Tanlangan jism rasmi</string>
+    <string name="content_desc_remove_chip">Tanlovdan olib tashlash</string>
+    <string name="content_desc_selector_image">Sayyora rasmi</string>
+    <string name="content_desc_setting_arrow">Sozlamaga o\'tish</string>
+    <string name="content_desc_loading_planet">Yuklanayotgan sayyora</string>
+    <string name="content_desc_clear_selection">Tanlovni tozalash</string>
+    <string name="content_desc_back_to_previous">Oldingi sahifaga qaytish</string>
 
 </resources>

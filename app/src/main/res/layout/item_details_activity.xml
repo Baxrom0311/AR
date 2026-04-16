@@ -50,6 +50,7 @@
                     android:layout_height="wrap_content"
                     android:layout_margin="16dp"
                     android:src="@drawable/ic_favorite_border"
+                    android:contentDescription="@string/content_desc_favorite"
                     app:backgroundTint="#40000000"
                     app:tint="@android:color/white"
                     app:fabSize="mini"
@@ -63,6 +64,7 @@
                     android:layout_height="wrap_content"
                     android:layout_margin="16dp"
                     android:src="@drawable/ic_arrow_back_24dp"
+                    android:contentDescription="@string/content_desc_back"
                     app:backgroundTint="#40000000"
                     app:tint="@android:color/white"
                     app:fabSize="mini"
@@ -74,6 +76,7 @@
                     android:id="@+id/button_container"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:baselineAligned="false"
                     android:orientation="horizontal"
                     android:weightSum="2"
                     android:layout_marginBottom="32dp"
@@ -94,6 +97,7 @@
                             android:layout_height="wrap_content"
                             android:layout_margin="10dp"
                             android:src="@drawable/ic_3d_cube"
+                            android:contentDescription="@string/content_desc_ar_button"
                             app:backgroundTint="@color/colorPrimary"
                             app:tint="@android:color/white" />
 
@@ -101,7 +105,7 @@
                             android:id="@+id/ar_label"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="View in AR"
+                            android:text="@string/item_details_view_in_ar"
                             android:textColor="@android:color/white"/>
 
                     </LinearLayout>
@@ -119,13 +123,14 @@
                             android:layout_height="wrap_content"
                             android:layout_margin="10dp"
                             android:src="@drawable/ic_planet"
+                            android:contentDescription="@string/content_desc_preview_button"
                             app:backgroundTint="@color/colorAccent"
                             app:tint="@android:color/white" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="3D Preview"
+                            android:text="@string/item_details_preview_3d"
                             android:textColor="@android:color/white"/>
 
                     </LinearLayout>
@@ -147,7 +152,7 @@
                     android:id="@+id/item_name_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Planet Name"
+                    android:text="@string/item_details_name_placeholder"
                     android:textSize="28sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
@@ -156,7 +161,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Description"
+                    android:text="@string/item_details_description_label"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="@color/colorPrimary"
@@ -166,7 +171,7 @@
                     android:id="@+id/item_description_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Description text goes here..."
+                    android:text="@string/item_details_description_placeholder"
                     android:textSize="16sp"
                     android:textColor="@color/text_secondary"
                     android:layout_marginTop="4dp"
@@ -181,7 +186,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Astronomical Data"
+                    android:text="@string/item_details_data_label"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="@color/colorPrimary"/>
@@ -190,7 +195,7 @@
                     android:id="@+id/item_facts_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Radius: 0km\nMass: 0kg"
+                    android:text="@string/item_details_data_placeholder"
                     android:textSize="16sp"
                     android:fontFamily="monospace"
                     android:textColor="@color/text_secondary"
@@ -206,7 +211,7 @@
         android:layout_width="match_parent"
         android:layout_height="60dp"
         android:layout_margin="12dp"
-        android:text="More info"
+        android:text="@string/item_details_more_info"
         android:background="@drawable/bg_gradient_button"
         android:textColor="#FFFFFF"
         android:textSize="18sp"

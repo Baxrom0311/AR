@@ -28,7 +28,7 @@
             android:id="@+id/item_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Jism nomi"
+            android:text="@string/body_name_placeholder"
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"/>
@@ -43,7 +43,7 @@
                 android:id="@+id/item_category"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Kategoriya"
+                android:text="@string/category_placeholder"
                 android:textSize="12sp"
                 android:textColor="@color/colorPrimary"
                 android:background="@drawable/bg_glass_button"
@@ -54,7 +54,7 @@
                 android:id="@+id/item_radius"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Radius: 6371 km"
+                android:text="@string/radius_placeholder"
                 android:textSize="12sp"
                 android:textColor="@color/text_secondary"
                 android:layout_marginStart="8dp"/>

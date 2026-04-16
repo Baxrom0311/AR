@@ -1,6 +1,6 @@
 package com.huji.couchmirage.catalog
 
-import android.net.Uri
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
 import android.view.MotionEvent
@@ -17,8 +17,10 @@ import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
 import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.Node
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
 
@@ -59,6 +61,8 @@ class ModelViewActivity : AppCompatActivity() {
     private val MAX_BASE_SCALE = 0.8f
     private val FALLBACK_BASE_SCALE = 0.03f
     private val INVALID_EXTENT_THRESHOLD = 0.02f
+    private val studioLightNodes = mutableListOf<Node>()
+    private val studioLightEntities = mutableListOf<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,10 +82,7 @@ class ModelViewActivity : AppCompatActivity() {
         // Configure Lighting for Natural Look
         lifecycleScope.launch {
             try {
-                // Remove previous lights if any
-                sceneView.childNodes.filterIsInstance<io.github.sceneview.node.LightNode>().forEach {
-                    sceneView.removeChildNode(it)
-                }
+                clearStudioLighting()
 
                 // --- STUDIO LIGHTING SETUP (Key, Fill, Back) ---
                 // Since we lack a reliable HDR environment, we use multiple directional lights 
@@ -89,33 +90,42 @@ class ModelViewActivity : AppCompatActivity() {
 
                 // 1. Key Light (Main Sun) - Bright, from top-right-front
                 val keyLightEntity = EntityManager.get().create()
+                studioLightEntities.add(keyLightEntity)
                 LightManager.Builder(LightManager.Type.DIRECTIONAL)
                     .color(1.0f, 1.0f, 1.0f)
                     .intensity(110000.0f) // Very bright
                     .direction(-1.0f, -1.0f, -1.0f) // Down and forward-right
                     .castShadows(true)
                     .build(sceneView.engine, keyLightEntity)
-                sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, keyLightEntity))
+                val keyLightNode = Node(sceneView.engine, keyLightEntity)
+                sceneView.addChildNode(keyLightNode)
+                studioLightNodes.add(keyLightNode)
 
                 // 2. Fill Light (Softener) - Softer, from left
                 val fillLightEntity = EntityManager.get().create()
+                studioLightEntities.add(fillLightEntity)
                 LightManager.Builder(LightManager.Type.DIRECTIONAL)
                     .color(0.9f, 0.9f, 1.0f) // Slightly cool
                     .intensity(50000.0f) 
                     .direction(1.0f, -0.5f, -0.5f) // From left-side
                     .castShadows(false)
                     .build(sceneView.engine, fillLightEntity)
-                sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, fillLightEntity))
+                val fillLightNode = Node(sceneView.engine, fillLightEntity)
+                sceneView.addChildNode(fillLightNode)
+                studioLightNodes.add(fillLightNode)
 
                 // 3. Back Light (Rim) - Separates model from background
                 val backLightEntity = EntityManager.get().create()
+                studioLightEntities.add(backLightEntity)
                 LightManager.Builder(LightManager.Type.DIRECTIONAL)
                     .color(1.0f, 0.9f, 0.8f) // Slightly warm
                     .intensity(60000.0f)
                     .direction(0.0f, -1.0f, 1.0f) // From behind/top
                     .castShadows(false)
                     .build(sceneView.engine, backLightEntity)
-                sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, backLightEntity))
+                val backLightNode = Node(sceneView.engine, backLightEntity)
+                sceneView.addChildNode(backLightNode)
+                studioLightNodes.add(backLightNode)
 
 
                 // Add an environment light (IndirectLight)
@@ -133,7 +143,12 @@ class ModelViewActivity : AppCompatActivity() {
         setupBackButton()
         
         // Prevent touch events on controls panel from passing to SceneView
-        findViewById<android.view.View>(R.id.controls_panel).setOnTouchListener { _, _ -> true }
+        findViewById<android.view.View>(R.id.controls_panel).setOnTouchListener { view, event ->
+            if (event.action == MotionEvent.ACTION_UP) {
+                view.performClick()
+            }
+            true
+        }
 
         val file = getModelFileExtra()
         if (file != null && file.exists()) {
@@ -161,7 +176,7 @@ class ModelViewActivity : AppCompatActivity() {
 
         // 1. Try treating it as a full absolute path
         val asFile = File(modelFilename)
-        if (asFile.exists() && asFile.isFile) {
+        if (asFile.exists() && asFile.isFile && asFile.length() > 0) {
              return asFile
         }
 
@@ -170,7 +185,7 @@ class ModelViewActivity : AppCompatActivity() {
         val cacheSubDir = File(cacheDir, "models")
         val candidate = File(cacheSubDir, simpleName)
         
-        if (candidate.exists() && candidate.isFile) {
+        if (candidate.exists() && candidate.isFile && candidate.length() > 0) {
             return candidate
         }
         
@@ -256,7 +271,7 @@ class ModelViewActivity : AppCompatActivity() {
         } else {
             1.0f + ((progress - 100f) / 100f) * 4.0f
         }
-        scaleValueText.text = String.format("%.2fx", multiplier)
+        scaleValueText.text = String.format(Locale.getDefault(), "%.2fx", multiplier)
     }
     
     private fun setMultiplier(multiplier: Float) {
@@ -288,6 +303,7 @@ class ModelViewActivity : AppCompatActivity() {
         sceneView.cameraNode.rotation = Rotation(0f, 0f, 0f)
     }
     
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupTouchListener() {
         // SceneView handles touches differently, but we can attach a listener to the view
         sceneView.setOnTouchListener { _, motionEvent ->
@@ -325,6 +341,9 @@ class ModelViewActivity : AppCompatActivity() {
                             previousY = motionEvent.y
                         }
                     }
+                    MotionEvent.ACTION_UP -> {
+                        sceneView.performClick()
+                    }
                 }
             }
             true // Consume event
@@ -341,30 +360,26 @@ class ModelViewActivity : AppCompatActivity() {
 
                   // Auto-scale to fit roughly 0.8m visual size
                   val instance = sceneView.modelLoader.createModelInstance(file)
-                  if (instance != null) {
-                      modelNode = ModelNode(
-                          modelInstance = instance,
-                          scaleToUnits = TARGET_MODEL_SIZE_M,
-                          centerOrigin = Position(0.0f, 0.0f, 0.0f)
-                      ).apply {
-                          // Center the model explicitly if needed (though centerOrigin handles mesh offset)
-                          position = Position(0f, 0f, 0f)
-                          rotation = Rotation(0f, 0f, 0f)
-                      }
-                      
-                      // Critical Fix: Capture the auto-calculated scale as our base!
-                      // If model was huge (1000m), scaleToUnits made it tiny (0.0005).
-                      // We must use THAT as base, not 1.0f.
-                      baseScale = modelNode?.scale?.x ?: 1.0f
-                      
-                      // Apply initial multiplier (1.0x relative to auto-fit size)
-                      applyScale()
-                      
-                      sceneView.addChildNode(modelNode!!)
-                      Toast.makeText(this@ModelViewActivity, "Model yuklandi ✓", Toast.LENGTH_SHORT).show()
-                  } else {
-                       Toast.makeText(this@ModelViewActivity, "Model yuklanmadi (null)", Toast.LENGTH_SHORT).show()
+                  modelNode = ModelNode(
+                      modelInstance = instance,
+                      scaleToUnits = TARGET_MODEL_SIZE_M,
+                      centerOrigin = Position(0.0f, 0.0f, 0.0f)
+                  ).apply {
+                      // Center the model explicitly if needed (though centerOrigin handles mesh offset)
+                      position = Position(0f, 0f, 0f)
+                      rotation = Rotation(0f, 0f, 0f)
                   }
+                  
+                  // Critical Fix: Capture the auto-calculated scale as our base!
+                  // If model was huge (1000m), scaleToUnits made it tiny (0.0005).
+                  // We must use THAT as base, not 1.0f.
+                  baseScale = modelNode?.scale?.x ?: 1.0f
+                  
+                  // Apply initial multiplier (1.0x relative to auto-fit size)
+                  applyScale()
+                  
+                  sceneView.addChildNode(modelNode!!)
+                  Toast.makeText(this@ModelViewActivity, "Model yuklandi ✓", Toast.LENGTH_SHORT).show()
                   
               } catch (e: Exception) {
                   Log.e(TAG, "Unable to load model", e)
@@ -387,10 +402,30 @@ class ModelViewActivity : AppCompatActivity() {
         super.onDestroy()
         if (::sceneView.isInitialized) {
             try {
+                clearStudioLighting()
                 sceneView.destroy()
             } catch (e: Exception) {
                 Log.e(TAG, "Error in onDestroy", e)
             }
         }
+    }
+
+    private fun clearStudioLighting() {
+        studioLightNodes.toList().forEach { node ->
+            try {
+                sceneView.removeChildNode(node)
+                node.destroy()
+            } catch (_: Exception) {
+            }
+        }
+        studioLightNodes.clear()
+
+        studioLightEntities.toList().forEach { entity ->
+            try {
+                EntityManager.get().destroy(entity)
+            } catch (_: Exception) {
+            }
+        }
+        studioLightEntities.clear()
     }
 }

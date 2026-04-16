@@ -23,8 +23,8 @@
             android:id="@+id/icon_image"
             android:layout_width="80dp"
             android:layout_height="80dp"
-            android:src="@drawable/ic_launcher_foreground"
-            android:contentDescription="Category icon"/>
+            android:src="@mipmap/ic_launcher_foreground"
+            android:contentDescription="@string/content_desc_category_icon"/>
 
         <!-- Name -->
         <TextView
@@ -32,7 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Kategoriya"
+            android:text="@string/category_placeholder"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"/>
@@ -43,7 +43,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Tavsif"
+            android:text="@string/description_placeholder_short"
             android:textSize="12sp"
             android:textColor="@color/text_secondary"
             android:gravity="center"
@@ -53,4 +53,3 @@
     </LinearLayout>
 
 </androidx.cardview.widget.CardView>
-

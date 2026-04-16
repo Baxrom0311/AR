@@ -1,6 +1,9 @@
 package com.huji.couchmirage
 
+import android.annotation.SuppressLint
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -12,27 +15,35 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.google.ar.core.ArCoreApk
 import com.google.ar.core.Config
 import com.google.ar.core.Plane
+import com.google.ar.core.Point
 import com.google.ar.core.Pose
-import com.google.firebase.storage.FirebaseStorage
 import com.huji.couchmirage.catalog.CelestialBody
 import com.huji.couchmirage.catalog.FirebaseRepository
 import com.huji.couchmirage.utils.ARScaleHelper
 import com.huji.couchmirage.utils.ModelCacheHelper
+import com.huji.couchmirage.utils.ModelDownloadHelper
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Collections
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import com.google.android.filament.EntityManager
 import com.google.android.filament.LightManager
@@ -44,6 +55,7 @@ import javax.inject.Inject
 class ARCompareActivity : AppCompatActivity() {
 
     private val TAG = "ARCompareActivity"
+    private val CAMERA_PERMISSION_REQUEST_CODE = 1002
     @Inject
     lateinit var repository: FirebaseRepository
     
@@ -55,10 +67,12 @@ class ARCompareActivity : AppCompatActivity() {
     private val selectedBodies = mutableListOf<CelestialBody>()
     private var currentScale = 0.67f 
     private var activePlacementId = 0
+    private var lastPlacementWasAir = false
     private var lastInsideWarningMs = 0L
-    private var distanceClampToastShown = false
+    private val studioLightNodes = mutableListOf<Node>()
+    private val studioLightEntities = mutableListOf<Int>()
     
-    private val selectedModelIndex = androidx.compose.runtime.mutableStateOf(-1)
+    private val selectedModelIndex = androidx.compose.runtime.mutableIntStateOf(-1)
     private var isNodeTap = false
     
     private lateinit var loadingOverlay: FrameLayout
@@ -68,6 +82,7 @@ class ARCompareActivity : AppCompatActivity() {
     private lateinit var scaleValueText: TextView
     
     private val BASE_VISUAL_DIAMETER_M = 0.7f
+    private val MAX_COMPARE_MODELS = 5
     private val MODEL_GAP_M = 0.15f
     private val MAX_ADAPTIVE_VISUAL_DIAMETER_M = 1.0f
     private val MAX_ADAPTIVE_MODEL_GAP_M = 0.25f
@@ -80,22 +95,78 @@ class ARCompareActivity : AppCompatActivity() {
     private val MIN_ALLOWED_MODEL_RADIUS_M = 0.08f
     private val INSIDE_WARNING_BUFFER_M = 0.06f
     private val INSIDE_WARNING_COOLDOWN_MS = 4500L
+
+    private fun isSceneReady(showToast: Boolean = true): Boolean {
+        if (::sceneView.isInitialized) return true
+        if (showToast) {
+            Toast.makeText(this, "AR sessiyasi hali tayyor emas", Toast.LENGTH_SHORT).show()
+        }
+        return false
+    }
  
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ar_compare)
         
         initViews()
-        setupAR()
         setupListeners()
-        
         checkIntentData()
+
+        if (!isArSupportedOnDevice()) {
+            Toast.makeText(this, "Qurilmada ARCore qo'llab-quvvatlanmaydi", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        if (checkCameraPermission()) {
+            setupAR()
+        } else {
+            requestCameraPermission()
+        }
+    }
+
+    private fun checkCameraPermission(): Boolean {
+        return ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isArSupportedOnDevice(): Boolean {
+        return when (ArCoreApk.getInstance().checkAvailability(this)) {
+            ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE -> false
+            else -> true
+        }
+    }
+
+    private fun requestCameraPermission() {
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.CAMERA),
+            CAMERA_PERMISSION_REQUEST_CODE
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                setupAR()
+            } else {
+                Toast.makeText(this, R.string.camera_permission_required, Toast.LENGTH_LONG).show()
+                finish()
+            }
+        }
     }
     
     private fun checkIntentData() {
         val ids = intent.getStringArrayListExtra("item_ids")
         if (ids != null && ids.isNotEmpty()) {
-            loadSelectedBodies(ids)
+            if (ids.size > MAX_COMPARE_MODELS) {
+                Toast.makeText(this, "Maksimal $MAX_COMPARE_MODELS ta obyekt solishtiriladi", Toast.LENGTH_SHORT).show()
+            }
+            loadSelectedBodies(ArrayList(ids.take(MAX_COMPARE_MODELS)))
         }
     }
     
@@ -147,7 +218,7 @@ class ARCompareActivity : AppCompatActivity() {
         
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.planet_info_card_view).apply {
             setContent {
-                val index = selectedModelIndex.value
+                val index = selectedModelIndex.intValue
                 val body = if (index != -1 && index < selectedBodies.size) selectedBodies[index] else null
                 
                 com.huji.couchmirage.ui.components.PlanetInfoCard(
@@ -158,12 +229,17 @@ class ARCompareActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupAR() {
         sceneView = findViewById(R.id.ar_fragment)
         
-        sceneView.configureSession { _, config ->
+        sceneView.configureSession { session, config ->
             config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-            config.depthMode = Config.DepthMode.AUTOMATIC
+            config.depthMode = if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                Config.DepthMode.AUTOMATIC
+            } else {
+                Config.DepthMode.DISABLED
+            }
             config.focusMode = Config.FocusMode.AUTO
         }
         
@@ -171,7 +247,8 @@ class ARCompareActivity : AppCompatActivity() {
         setupStudioLighting()
         
         sceneView.setOnTouchListener { _, event ->
-             if (event.action == MotionEvent.ACTION_UP) {
+             if (event.action == MotionEvent.ACTION_UP && event.pointerCount == 1) {
+                 sceneView.performClick()
                  // Reset flag
                  isNodeTap = false
                  
@@ -181,13 +258,17 @@ class ARCompareActivity : AppCompatActivity() {
                      if (isNodeTap) return@post
                      
                      // If selection was active and we tapped empty space, deselect
-                     if (selectedModelIndex.value != -1) {
-                         selectedModelIndex.value = -1
+                     if (selectedModelIndex.intValue != -1) {
+                         selectedModelIndex.intValue = -1
                          return@post
                      }
 
                      val frame = sceneView.frame
-                     val hitResult = frame?.hitTest(event)?.firstOrNull()
+                     val hitResult = frame?.hitTest(event)?.firstOrNull { hit ->
+                         val trackable = hit.trackable
+                         (trackable is Plane && trackable.isPoseInPolygon(hit.hitPose)) ||
+                             (trackable is Point && trackable.orientationMode == Point.OrientationMode.ESTIMATED_SURFACE_NORMAL)
+                     }
 
                     if (activePlacementId == -1) {
                          activePlacementId = 0
@@ -213,9 +294,19 @@ class ARCompareActivity : AppCompatActivity() {
              }
              return@setOnTouchListener false // Allow other events (DOWN/MOVE) to exist
         }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(500)
+                    monitorInsideAnyModel()
+                }
+            }
+        }
     }
     
     private fun placeInAir() {
+        if (!isSceneReady()) return
         val session = sceneView.session ?: return
         if (session.getAllTrackables(Plane::class.java).isEmpty()) {
              Toast.makeText(this, "Kamerani harakatga keltiring", Toast.LENGTH_SHORT).show()
@@ -261,7 +352,7 @@ class ARCompareActivity : AppCompatActivity() {
                 val minScale = 0.01f
                 val maxScale = 2.0f
                 currentScale = minScale + (progress / 100f * (maxScale - minScale))
-                scaleValueText.text = String.format("%.2fx", currentScale)
+                scaleValueText.text = String.format(Locale.getDefault(), "%.2fx", currentScale)
                 updateLayout()
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -295,12 +386,17 @@ class ARCompareActivity : AppCompatActivity() {
         
         val selectedIds = selectedBodies.map { it.id }.toMutableSet()
         
-        val adapter = PlanetSelectorAdapter(bodies, selectedIds) { body, isSelected ->
+        val adapter = PlanetSelectorAdapter(bodies, selectedIds) { _, body, isSelected ->
             if (isSelected) {
+                if (!selectedIds.contains(body.id) && selectedIds.size >= MAX_COMPARE_MODELS) {
+                    Toast.makeText(this, "Maksimal $MAX_COMPARE_MODELS ta obyekt tanlang", Toast.LENGTH_SHORT).show()
+                    return@PlanetSelectorAdapter false
+                }
                 selectedIds.add(body.id)
             } else {
                 selectedIds.remove(body.id)
             }
+            true
         }
         recyclerView.adapter = adapter
         
@@ -308,6 +404,10 @@ class ARCompareActivity : AppCompatActivity() {
             .setTitle("Sayyoralarni tanlang")
             .setView(dialogView)
             .setPositiveButton("Qo'shish") { _, _ ->
+                if (selectedIds.size > MAX_COMPARE_MODELS) {
+                    Toast.makeText(this, "Maksimal $MAX_COMPARE_MODELS ta obyekt tanlang", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 selectedBodies.clear()
                 selectedBodies.addAll(bodies.filter { selectedIds.contains(it.id) })
                 updateSelectedChips()
@@ -335,30 +435,36 @@ class ARCompareActivity : AppCompatActivity() {
             
             selectedPlanetsContainer.addView(chipView)
         }
+
+        if (anchorNode != null) {
+            if (selectedBodies.isEmpty()) {
+                clearAllModels()
+            } else {
+                placeAllModels(isAir = lastPlacementWasAir)
+            }
+        }
     }
 
     private fun placeAllModels(isAir: Boolean) {
+        if (!isSceneReady(showToast = false)) return
         if (selectedBodies.isEmpty() || anchorNode == null) return
 
+        lastPlacementWasAir = isAir
         activePlacementId += 1
         val placementId = activePlacementId
-        distanceClampToastShown = false
-        
         // Clear children
-        anchorNode?.childNodes?.forEach { anchorNode?.removeChildNode(it) }
+        anchorNode?.childNodes?.toList()?.forEach { child ->
+            anchorNode?.removeChildNode(child)
+        }
         placedModels.clear()
         
         loadingOverlay.visibility = View.VISIBLE
-        
-        val normalizedRadii = selectedBodies.map { normalizedRadius(it) }
-        val maxRadius = normalizedRadii.maxOrNull() ?: 1.0
         
         var loadedCount = 0
         val totalCount = selectedBodies.size
         
         for ((index, body) in selectedBodies.withIndex()) {
-            val bodyRadius = normalizedRadii.getOrElse(index) { 1.0 }
-            loadAndPlaceModel(body, index, bodyRadius, maxRadius, placementId, isAir) {
+            loadAndPlaceModel(body, index, placementId, isAir) {
                 loadedCount++
                 if (loadedCount == totalCount) {
                     runOnUiThread {
@@ -375,8 +481,6 @@ class ARCompareActivity : AppCompatActivity() {
     private fun loadAndPlaceModel(
         body: CelestialBody,
         index: Int,
-        bodyRadius: Double,
-        maxRadius: Double,
         placementId: Int,
         isAir: Boolean,
         onComplete: () -> Unit
@@ -394,34 +498,27 @@ class ARCompareActivity : AppCompatActivity() {
         val modelCacheDir = File(cacheDir, "models").apply { mkdirs() }
         val localFile = File(modelCacheDir, ModelCacheHelper.buildCacheFileName(body.modelUrl!!))
 
-        if (localFile.exists()) {
+        if (localFile.exists() && localFile.length() > 0) {
             buildAndPlaceModel(localFile, index, placementId, isAir, onComplete)
         } else {
-            val storage = FirebaseStorage.getInstance()
-            val ref = try {
-                when {
-                    body.modelUrl!!.startsWith("gs://") ||
-                        body.modelUrl!!.startsWith("https://firebasestorage.googleapis.com/") ->
-                        storage.getReferenceFromUrl(body.modelUrl!!)
-                    body.modelUrl!!.startsWith("http") ->
-                        throw IllegalArgumentException("Only Firebase Storage URLs are supported")
-                    else ->
-                        storage.reference.child(body.modelUrl!!.trimStart('/'))
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Invalid model URL for ${body.name}: ${body.modelUrl}", e)
-                onComplete()
-                return
+            if (localFile.exists() && localFile.length() <= 0) {
+                runCatching { localFile.delete() }
             }
-
-            ref.getFile(localFile)
-                .addOnSuccessListener {
+            ModelDownloadHelper.downloadToFile(
+                modelUrl = body.modelUrl!!,
+                targetFile = localFile,
+                onSuccess = {
                     buildAndPlaceModel(localFile, index, placementId, isAir, onComplete)
-                }
-                .addOnFailureListener { e ->
-                    Log.e(TAG, "Failed to download model", e)
+                },
+                onFailure = { e ->
+                    Log.e(
+                        TAG,
+                        "Failed to download model for ${body.name}: ${ModelDownloadHelper.toUserMessage(e)}",
+                        e
+                    )
                     onComplete()
                 }
+            )
         }
     }
 
@@ -441,36 +538,43 @@ class ARCompareActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val modelInstance = sceneView.modelLoader.createModelInstance(file)
-                if (modelInstance != null) {
-                    val modelNode = ModelNode(
-                        modelInstance = modelInstance,
-                        scaleToUnits = null
-                    )
-                    
-                    modelNode.isShadowCaster = !isAir
-                    modelNode.isShadowReceiver = !isAir
-                    modelNode.isTouchable = true
-                    
-                    modelNode.onSingleTapConfirmed = {
-                        isNodeTap = true
-                        selectedModelIndex.value = index
-                        true
-                    }
-                    
-                    root.addChildNode(modelNode)
-                    placedModels[index] = modelNode
-                    
-                    updateLayout()
+                if (placementId != activePlacementId || anchorNode != root) {
                     onComplete()
+                    return@launch
                 }
+
+                val modelNode = ModelNode(
+                    modelInstance = modelInstance,
+                    scaleToUnits = null
+                )
+                
+                modelNode.isShadowCaster = !isAir
+                modelNode.isShadowReceiver = !isAir
+                modelNode.isTouchable = true
+                
+                modelNode.onSingleTapConfirmed = {
+                    isNodeTap = true
+                    selectedModelIndex.intValue = index
+                    true
+                }
+                
+                root.addChildNode(modelNode)
+                placedModels[index] = modelNode
+                
+                updateLayout()
+                onComplete()
             } catch (e: Exception) {
                 Log.e(TAG, "Error creating model node", e)
+                if (file.absolutePath.startsWith(File(cacheDir, "models").absolutePath)) {
+                    runCatching { file.delete() }
+                }
                 onComplete()
             }
         }
     }
 
     private fun updateLayout() {
+        if (!isSceneReady(showToast = false)) return
         val trueRadii = selectedBodies.map { normalizedRadius(it) }
         val maxRadius = trueRadii.maxOrNull() ?: 1.0
         val baseDiameter = adaptiveBaseVisualDiameter()
@@ -547,6 +651,7 @@ class ARCompareActivity : AppCompatActivity() {
     }
     
     private fun cameraDistanceToNode(node: Node): Float? {
+        if (!isSceneReady(showToast = false)) return null
         val cameraPosition = sceneView.cameraNode.worldPosition
         val nodePosition = node.worldPosition
         return ARScaleHelper.distance(
@@ -577,7 +682,16 @@ class ARCompareActivity : AppCompatActivity() {
         if (invalidatePlacement) {
             activePlacementId += 1
         }
-        
+
+        if (!::sceneView.isInitialized) {
+            anchorNode = null
+            placedModels.clear()
+            renderedModelRadii.clear()
+            selectedModelIndex.intValue = -1
+            btnClear.visibility = View.GONE
+            return
+        }
+
         anchorNode?.let { 
              sceneView.removeChildNode(it)
              it.destroy()
@@ -586,12 +700,12 @@ class ARCompareActivity : AppCompatActivity() {
         
         placedModels.clear()
         renderedModelRadii.clear()
-        selectedModelIndex.value = -1
+        selectedModelIndex.intValue = -1
         btnClear.visibility = View.GONE
     }
     
     private fun estimateRadius(name: String): Double {
-        return when (name.lowercase().trim()) {
+        return when (name.lowercase(Locale.ROOT).trim()) {
             "sun", "quyosh" -> 696340.0
             "mercury", "merkuriy" -> 2439.0
             "venus", "venera" -> 6051.0
@@ -640,7 +754,7 @@ class ARCompareActivity : AppCompatActivity() {
     inner class PlanetSelectorAdapter(
         private val bodies: List<CelestialBody>,
         private val selectedIds: MutableSet<String>,
-        private val onSelectionChanged: (CelestialBody, Boolean) -> Unit
+        private val onSelectionChanged: (Int, CelestialBody, Boolean) -> Boolean
     ) : RecyclerView.Adapter<PlanetSelectorAdapter.ViewHolder>() {
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -664,9 +778,16 @@ class ARCompareActivity : AppCompatActivity() {
 
             holder.checkbox.setOnCheckedChangeListener(null)
             holder.checkbox.isChecked = selectedIds.contains(body.id)
-            holder.checkbox.setOnCheckedChangeListener { _, isChecked ->
-                onSelectionChanged(body, isChecked)
+            lateinit var listener: CompoundButton.OnCheckedChangeListener
+            listener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+                val accepted = onSelectionChanged(position, body, isChecked)
+                if (!accepted) {
+                    holder.checkbox.setOnCheckedChangeListener(null)
+                    holder.checkbox.isChecked = selectedIds.contains(body.id)
+                    holder.checkbox.setOnCheckedChangeListener(listener)
+                }
             }
+            holder.checkbox.setOnCheckedChangeListener(listener)
             
             if (body.images.isNotEmpty()) {
                 Glide.with(holder.itemView).load(body.images[0]).into(holder.image)
@@ -682,8 +803,11 @@ class ARCompareActivity : AppCompatActivity() {
 
     private fun setupStudioLighting() {
         try {
+            clearStudioLighting()
+
             // 1. Key Light (Main Sun) - Bright, from top-right-front
             val keyLightEntity = EntityManager.get().create()
+            studioLightEntities.add(keyLightEntity)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(1.0f, 1.0f, 1.0f)
                 .intensity(110000.0f) // Very bright
@@ -692,33 +816,41 @@ class ARCompareActivity : AppCompatActivity() {
                 .build(sceneView.engine, keyLightEntity)
             
             // Add to scene
-            sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, keyLightEntity).apply {
+            val keyLightNode = Node(sceneView.engine, keyLightEntity).apply {
                 name = "KeyLight"
-            })
+            }
+            sceneView.addChildNode(keyLightNode)
+            studioLightNodes.add(keyLightNode)
 
             // 2. Fill Light (Softener) - Softer, from left
             val fillLightEntity = EntityManager.get().create()
+            studioLightEntities.add(fillLightEntity)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(0.9f, 0.9f, 1.0f) // Slightly cool
                 .intensity(50000.0f) 
                 .direction(1.0f, -0.5f, -0.5f) // From left-side
                 .castShadows(false)
                 .build(sceneView.engine, fillLightEntity)
-            sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, fillLightEntity).apply{
+            val fillLightNode = Node(sceneView.engine, fillLightEntity).apply {
                 name = "FillLight"
-            })
+            }
+            sceneView.addChildNode(fillLightNode)
+            studioLightNodes.add(fillLightNode)
 
             // 3. Back Light (Rim) - Separates model from background
             val backLightEntity = EntityManager.get().create()
+            studioLightEntities.add(backLightEntity)
             LightManager.Builder(LightManager.Type.DIRECTIONAL)
                 .color(1.0f, 0.9f, 0.8f) // Slightly warm
                 .intensity(60000.0f)
                 .direction(0.0f, -1.0f, 1.0f) // From behind/top
                 .castShadows(false)
                 .build(sceneView.engine, backLightEntity)
-            sceneView.addChildNode(io.github.sceneview.node.Node(sceneView.engine, backLightEntity).apply{
+            val backLightNode = Node(sceneView.engine, backLightEntity).apply {
                 name = "BackLight"
-            })
+            }
+            sceneView.addChildNode(backLightNode)
+            studioLightNodes.add(backLightNode)
             
             Log.d(TAG, "Studio lighting setup complete")
         } catch (e: Exception) {
@@ -726,10 +858,41 @@ class ARCompareActivity : AppCompatActivity() {
         }
     }
 
+    private fun clearStudioLighting() {
+        if (::sceneView.isInitialized) {
+            studioLightNodes.toList().forEach { lightNode ->
+                try {
+                    sceneView.removeChildNode(lightNode)
+                    lightNode.destroy()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        studioLightNodes.clear()
+
+        studioLightEntities.toList().forEach { entity ->
+            try {
+                EntityManager.get().destroy(entity)
+            } catch (_: Exception) {
+            }
+        }
+        studioLightEntities.clear()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        placedModels.clear()
-        renderedModelRadii.clear()
-        anchorNode = null
+        if (::sceneView.isInitialized) {
+            clearAllModels(invalidatePlacement = false)
+            clearStudioLighting()
+            try {
+                sceneView.destroy()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to destroy AR compare scene", e)
+            }
+        } else {
+            placedModels.clear()
+            renderedModelRadii.clear()
+            anchorNode = null
+        }
     }
 }

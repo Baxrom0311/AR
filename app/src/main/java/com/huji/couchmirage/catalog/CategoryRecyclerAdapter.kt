@@ -34,7 +34,7 @@ class CategoryRecyclerAdapter(
             "planets" -> holder.icon.setImageResource(R.drawable.ic_planet)
             "stars" -> holder.icon.setImageResource(R.drawable.ic_star)
             "moons" -> holder.icon.setImageResource(R.drawable.ic_moon)
-            else -> holder.icon.setImageResource(R.drawable.ic_launcher_foreground)
+            else -> holder.icon.setImageResource(R.mipmap.ic_launcher_foreground)
         }
         
         // Click listener

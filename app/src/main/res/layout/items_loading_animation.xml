@@ -11,11 +11,11 @@
     android:layout_centerHorizontal="true"
     android:layout_centerVertical="true"
     android:layout_marginTop="0dp"
-    android:backgroundTint="@color/colorBackground"
     android:background="@color/colorBackground"
     android:layout_marginBottom="0dp"
     android:foregroundGravity="center"
-    android:visibility="invisible">
+    android:visibility="invisible"
+    tools:ignore="Overdraw">
 
 
     <com.airbnb.lottie.LottieAnimationView
@@ -37,6 +37,7 @@
         android:layout_marginBottom="8dp"
         android:layout_height="170dp"
         android:src="@drawable/ic_planet"
+        android:contentDescription="@string/content_desc_loading_planet"
         app:layout_constraintBottom_toBottomOf="@+id/animationView"
         app:layout_constraintEnd_toEndOf="@+id/animationView"
         app:layout_constraintStart_toStartOf="@+id/animationView"

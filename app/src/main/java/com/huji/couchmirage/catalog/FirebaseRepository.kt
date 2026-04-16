@@ -3,6 +3,7 @@ package com.huji.couchmirage.catalog
 import android.util.Log
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
@@ -26,6 +27,19 @@ class FirebaseRepository {
 
     private val db = FirebaseFirestore.getInstance().also { firestore ->
         configureOfflineCache(firestore)
+    }
+
+    private fun mapFirestoreError(exception: Exception): Exception {
+        if (exception is FirebaseFirestoreException &&
+            exception.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+        ) {
+            return Exception(
+                "Firestore ruxsati yo'q (PERMISSION_DENIED). " +
+                    "Console'da Firestore Rules ni tekshiring: categories va celestial_bodies uchun read ruxsati kerak.",
+                exception
+            )
+        }
+        return exception
     }
 
     private fun configureOfflineCache(firestore: FirebaseFirestore) {
@@ -79,7 +93,7 @@ class FirebaseRepository {
             }
             .addOnFailureListener { exception ->
                 Log.e(TAG, "Error getting categories", exception)
-                onError(exception)
+                onError(mapFirestoreError(exception))
             }
     }
     
@@ -106,7 +120,7 @@ class FirebaseRepository {
             }
             .addOnFailureListener { exception ->
                 Log.e(TAG, "Error getting celestial bodies for category: $categoryId", exception)
-                onError(exception)
+                onError(mapFirestoreError(exception))
             }
     }
     
@@ -139,7 +153,7 @@ class FirebaseRepository {
             }
             .addOnFailureListener { exception ->
                 Log.e(TAG, "Error getting celestial body: $bodyId", exception)
-                onError(exception)
+                onError(mapFirestoreError(exception))
             }
     }
     
@@ -176,7 +190,7 @@ class FirebaseRepository {
             }
             .addOnFailureListener { exception ->
                 Log.e(TAG, "Error getting celestial bodies for type: $type", exception)
-                onError(exception)
+                onError(mapFirestoreError(exception))
             }
     }
     
@@ -198,7 +212,7 @@ class FirebaseRepository {
             }
             .addOnFailureListener { exception ->
                 Log.e(TAG, "Error getting all celestial bodies", exception)
-                onError(exception)
+                onError(mapFirestoreError(exception))
             }
     }
 
@@ -243,7 +257,7 @@ class FirebaseRepository {
                 .addOnFailureListener { exception ->
                     if (!failed.compareAndSet(false, true)) return@addOnFailureListener
                     Log.e(TAG, "Error getting celestial bodies by IDs", exception)
-                    onError(exception)
+                    onError(mapFirestoreError(exception))
                 }
         }
     }

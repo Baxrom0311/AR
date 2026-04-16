@@ -2,6 +2,7 @@ package com.huji.couchmirage.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 object FavoritesManager {
     private const val PREF_NAME = "couch_mirage_favorites"
@@ -12,17 +13,19 @@ object FavoritesManager {
     }
 
     fun addFavorite(context: Context, id: String) {
-        val prefs = getPrefs(context)
         val favorites = getFavorites(context).toMutableSet()
         favorites.add(id)
-        prefs.edit().putStringSet(KEY_FAVORITES, favorites).apply()
+        getPrefs(context).edit {
+            putStringSet(KEY_FAVORITES, favorites)
+        }
     }
 
     fun removeFavorite(context: Context, id: String) {
-        val prefs = getPrefs(context)
         val favorites = getFavorites(context).toMutableSet()
         favorites.remove(id)
-        prefs.edit().putStringSet(KEY_FAVORITES, favorites).apply()
+        getPrefs(context).edit {
+            putStringSet(KEY_FAVORITES, favorites)
+        }
     }
 
     fun isFavorite(context: Context, id: String): Boolean {

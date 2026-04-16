@@ -8,9 +8,13 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.edit
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.huji.couchmirage.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 import dagger.hilt.android.AndroidEntryPoint
@@ -57,7 +61,8 @@ class SettingsFragment : Fragment() {
         }
 
         val versionName = getAppVersionName()
-        view.findViewById<TextView>(R.id.version_text)?.text = "Versiya $versionName"
+        view.findViewById<TextView>(R.id.version_text)?.text =
+            getString(R.string.version_format, versionName)
     }
 
     private fun setupSettingsItem(item: View?, title: String, onClick: () -> Unit) {
@@ -70,7 +75,9 @@ class SettingsFragment : Fragment() {
     private fun togglePreference(key: String, title: String) {
         val prefs = requireContext().getSharedPreferences(prefsName, 0)
         val newValue = !prefs.getBoolean(key, false)
-        prefs.edit().putBoolean(key, newValue).apply()
+        prefs.edit {
+            putBoolean(key, newValue)
+        }
 
         // Logic moved to ThemeManager for Dark Mode
         // This function now only handles generic boolean prefs like notifications
@@ -83,14 +90,17 @@ class SettingsFragment : Fragment() {
     // applySavedDarkMode removed - handled by MainActivity and ThemeManager
 
     private fun clearCaches() {
-        val context = requireContext()
-        var deletedCount = 0
-
-        context.cacheDir?.let { cacheDir ->
-            deletedCount += deleteChildren(cacheDir)
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val deletedCount = withContext(Dispatchers.IO) {
+                context.cacheDir?.let { cacheDir ->
+                    deleteChildren(cacheDir)
+                } ?: 0
+            }
+            if (isAdded) {
+                Toast.makeText(requireContext(), "Kesh tozalandi: $deletedCount fayl", Toast.LENGTH_SHORT).show()
+            }
         }
-
-        Toast.makeText(requireContext(), "Kesh tozalandi: $deletedCount fayl", Toast.LENGTH_SHORT).show()
     }
 
     private fun deleteChildren(dir: File): Int {

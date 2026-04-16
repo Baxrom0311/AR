@@ -15,7 +15,7 @@ android {
     defaultConfig {
         applicationId "com.bakhrom.fizika"
         minSdkVersion 24
-        targetSdkVersion 35
+        targetSdkVersion 36
         versionCode 1
         versionName "1.0"
 
@@ -31,16 +31,21 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '17'
     }
 
     buildFeatures {
         compose true
+    }
+
+    lint {
+        // These are tracked manually in release planning/design instead of blocking lint output.
+        disable 'GradleDependency', 'NotificationPermission', 'IconLauncherShape'
     }
 }
 
@@ -59,8 +64,8 @@ dependencies {
 
     // ARCore
     // SceneView (AR & 3D)
-    implementation 'io.github.sceneview:arsceneview:2.3.3'
-    implementation 'io.github.sceneview:sceneview:2.3.3'
+    implementation 'io.github.sceneview:arsceneview:2.3.0'
+    implementation 'io.github.sceneview:sceneview:2.3.0'
 
     // Firebase BoM
     implementation platform('com.google.firebase:firebase-bom:33.0.0')

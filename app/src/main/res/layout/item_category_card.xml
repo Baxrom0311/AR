@@ -15,6 +15,7 @@
         android:layout_width="40dp"
         android:layout_height="40dp"
         android:src="@drawable/ic_planet"
+        android:contentDescription="@string/content_desc_category_icon"
         app:tint="@color/colorPrimary"/>
 
     <!-- Text Container -->
@@ -30,7 +31,7 @@
             android:id="@+id/category_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Kategoriya"
+            android:text="@string/category_placeholder"
             android:textSize="14sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
@@ -42,7 +43,7 @@
             android:id="@+id/category_subtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Tavsif"
+            android:text="@string/description_placeholder_short"
             android:textSize="11sp"
             android:textColor="@color/text_secondary"
             android:layout_marginTop="2dp"

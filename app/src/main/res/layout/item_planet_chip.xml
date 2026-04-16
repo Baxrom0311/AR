@@ -15,6 +15,7 @@
         android:layout_height="48dp"
         android:scaleType="centerCrop"
         android:background="@drawable/bg_ar_button"
+        android:contentDescription="@string/content_desc_chip_image"
         android:padding="2dp" />
 
     <!-- Planet Name -->
@@ -23,9 +24,9 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Earth"
+        android:text="@string/planet_name_placeholder"
         android:textColor="@color/text_primary"
-        android:textSize="10sp"
+        android:textSize="11sp"
         android:maxLines="1" />
 
     <!-- Remove Button -->
@@ -34,7 +35,8 @@
         android:layout_width="20dp"
         android:layout_height="20dp"
         android:background="@android:color/transparent"
-        android:src="@drawable/close_96"
+        android:src="@drawable/ic_close"
+        android:contentDescription="@string/content_desc_remove_chip"
         android:scaleType="centerInside"
         app:tint="@color/accent_orange" />
 

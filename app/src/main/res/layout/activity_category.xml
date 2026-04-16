@@ -24,6 +24,7 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:src="@drawable/ic_arrow_back_24dp"
+            android:contentDescription="@string/content_desc_back_to_previous"
             app:tint="@color/text_primary"
             android:padding="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"/>
@@ -33,7 +34,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Kategoriya"
+            android:text="@string/category_placeholder"
             android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
@@ -81,7 +82,7 @@
             android:id="@+id/errorTextView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Xatolik"
+            android:text="@string/generic_error_short"
             android:textSize="18sp"
             android:textColor="@color/text_secondary"/>
     </LinearLayout>

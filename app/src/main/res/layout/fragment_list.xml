@@ -3,8 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/dark_bg">
+    android:layout_height="match_parent">
 
     <!-- Header with gradient -->
     <LinearLayout
@@ -19,7 +18,7 @@
             android:id="@+id/header_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🪐 Sayyoralar"
+            android:text="@string/header_planets"
             android:textColor="@color/text_primary"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -29,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Quyosh sistemasidagi sayyoralar"
+            android:text="@string/subtitle_planets"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
@@ -38,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:layout_marginTop="12dp"
-            android:text="❤️ Sevimlilar"
+            android:text="@string/favorites_title_with_emoji"
             android:background="@drawable/bg_glass_button"
             android:textColor="#FFFFFF"
             android:textAllCaps="false"
@@ -85,7 +84,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🔭"
+            android:text="@string/empty_icon_telescope"
             android:textSize="48sp" />
 
         <TextView
@@ -93,7 +92,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Ma'lumot topilmadi"
+            android:text="@string/default_text"
             android:textColor="@color/text_secondary"
             android:textSize="16sp" />
 

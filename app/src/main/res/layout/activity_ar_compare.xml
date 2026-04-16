@@ -28,6 +28,7 @@
             android:background="@drawable/bg_glass_card"
             android:src="@drawable/ic_keyboard_arrow_left_black_24dp"
             android:scaleType="centerInside"
+            android:contentDescription="@string/content_desc_back_to_previous"
             app:tint="@android:color/white" />
 
         <TextView
@@ -35,7 +36,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="12dp"
-            android:text="AR Ko'rish"
+            android:text="@string/ar_view_title"
             android:textColor="@android:color/white"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -45,8 +46,9 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="@drawable/bg_glass_card"
-            android:src="@drawable/close_96"
+            android:src="@drawable/ic_close"
             android:scaleType="centerInside"
+            android:contentDescription="@string/content_desc_clear_selection"
             android:visibility="gone"
             app:tint="@android:color/white" />
 
@@ -92,7 +94,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="➕ Sayyora qo'shish"
+            android:text="@string/add_planet"
             android:textColor="@android:color/white"
             android:background="@drawable/bg_glass_card" />
 
@@ -102,7 +104,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="🚀 Fazoga joylashtirish"
+            android:text="@string/place_in_space"
             android:textColor="@android:color/white"
             android:background="@drawable/bg_glass_card" />
 
@@ -117,7 +119,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="O'lcham:"
+                android:text="@string/scale_label"
                 android:textColor="@color/text_secondary" />
 
             <SeekBar
@@ -135,7 +137,7 @@
                 android:id="@+id/scale_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1.0x"
+                android:text="@string/scale_default"
                 android:textColor="@color/text_primary" />
 
         </LinearLayout>

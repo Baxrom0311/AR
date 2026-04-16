@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- Debug-only: allow launching these screens directly via adb am start -->
+        <activity
+            android:name=".OpenCameraActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+
+        <activity
+            android:name=".ARCompareActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+
+        <activity
+            android:name=".ARSelectionActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>

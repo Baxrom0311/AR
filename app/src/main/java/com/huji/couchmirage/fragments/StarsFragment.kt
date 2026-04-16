@@ -37,8 +37,8 @@ class StarsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         
         // Set header
-        view.findViewById<TextView>(R.id.header_title).text = "⭐ Yulduzlar"
-        view.findViewById<TextView>(R.id.header_subtitle).text = "Quyosh va boshqa yulduzlar"
+        view.findViewById<TextView>(R.id.header_title).text = getString(R.string.header_stars)
+        view.findViewById<TextView>(R.id.header_subtitle).text = getString(R.string.subtitle_stars)
         
         recyclerView = view.findViewById(R.id.recycler_view)
         progressBar = view.findViewById(R.id.progress_bar)
@@ -74,7 +74,11 @@ class StarsFragment : Fragment() {
                         emptyContainer.visibility = View.VISIBLE
                         recyclerView.visibility = View.GONE
                     }
-                    Toast.makeText(requireContext(), "Xatolik: ${state.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.error_with_message, state.message),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }

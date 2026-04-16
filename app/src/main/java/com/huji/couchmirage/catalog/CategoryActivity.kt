@@ -44,6 +44,8 @@ class CategoryActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         errorTextView = findViewById(R.id.errorTextView)
         titleTextView = findViewById(R.id.category_title)
+        recyclerView.visibility = View.GONE
+        errorTextView.visibility = View.GONE
         
         titleTextView.text = categoryName ?: "Kategoriya"
         
@@ -87,6 +89,8 @@ class CategoryActivity : AppCompatActivity() {
             openItemDetails(item)
         }
         recyclerView.adapter = adapter
+        recyclerView.visibility = View.VISIBLE
+        errorTextView.visibility = View.GONE
     }
     
     private fun openItemDetails(item: CelestialBody) {

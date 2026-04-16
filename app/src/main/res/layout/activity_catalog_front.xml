@@ -18,7 +18,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🌌 Astronomy AR"
+            android:text="@string/home_header_title"
             android:textSize="28sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"/>
@@ -26,7 +26,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Koinotni kashf eting"
+            android:text="@string/home_header_subtitle"
             android:textSize="14sp"
             android:textColor="@color/text_secondary"
             android:layout_marginTop="4dp"/>
@@ -58,7 +58,7 @@
         android:layout_centerInParent="true"
         android:gravity="center"
         android:padding="16dp"
-        android:text="Xatolik yuz berdi"
+        android:text="@string/generic_error_happened"
         android:textSize="16sp"
         android:textColor="@color/text_secondary"
         android:visibility="gone"/>

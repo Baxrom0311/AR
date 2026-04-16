@@ -28,13 +28,13 @@
             android:layout_height="40dp"
             android:src="@android:drawable/ic_menu_close_clear_cancel"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Back"/>
+            android:contentDescription="@string/content_desc_back"/>
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="3D Preview"
+            android:text="@string/model_preview_title"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold"
@@ -65,7 +65,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="O'lcham (Scale):"
+                android:text="@string/model_preview_scale_label"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"/>
 
@@ -73,7 +73,7 @@
                 android:id="@+id/scale_value_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="0.30x"
+                android:text="@string/model_preview_scale_default"
                 android:textColor="@color/colorPrimary"
                 android:textSize="16sp"
                 android:textStyle="bold"
@@ -87,7 +87,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:min="1"
             android:max="200"
             android:progress="30"
             android:progressTint="@color/colorPrimary"
@@ -97,6 +96,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            style="?android:attr/buttonBarStyle"
             android:orientation="horizontal"
             android:layout_marginTop="12dp"
             android:gravity="center">
@@ -105,9 +105,10 @@
                 android:id="@+id/btn_scale_small"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
+                style="?android:attr/buttonBarButtonStyle"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
-                android:text="Kichik"
+                android:text="@string/scale_small"
                 android:textSize="12sp"
                 android:background="@drawable/bg_glass_button"
                 android:textColor="@color/text_primary"/>
@@ -116,9 +117,10 @@
                 android:id="@+id/btn_scale_medium"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
+                style="?android:attr/buttonBarButtonStyle"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="4dp"
-                android:text="O'rtacha"
+                android:text="@string/scale_medium"
                 android:textSize="12sp"
                 android:background="@drawable/bg_glass_button"
                 android:textColor="@color/text_primary"/>
@@ -127,9 +129,10 @@
                 android:id="@+id/btn_scale_large"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
+                style="?android:attr/buttonBarButtonStyle"
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
-                android:text="Katta"
+                android:text="@string/scale_large"
                 android:textSize="12sp"
                 android:background="@drawable/bg_glass_button"
                 android:textColor="@color/text_primary"/>
@@ -141,7 +144,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="💡 Ikki barmoq bilan zoom qiling yoki slider bilan o'lchamni sozlang"
+            android:text="@string/model_preview_hint"
             android:textColor="#888888"
             android:textSize="12sp"
             android:gravity="center"/>

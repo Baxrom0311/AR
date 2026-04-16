@@ -1,7 +1,6 @@
 package com.huji.couchmirage.catalog
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -13,12 +12,14 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
 import androidx.constraintlayout.widget.ConstraintLayout
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import com.google.firebase.storage.FirebaseStorage
 import com.huji.couchmirage.OpenCameraActivity
 import com.huji.couchmirage.R
 import com.huji.couchmirage.utils.ModelCacheHelper
+import com.huji.couchmirage.utils.ModelDownloadHelper
 import io.github.sceneview.SceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -96,8 +97,17 @@ class ItemDetailsActivity : AppCompatActivity() {
         if (preloadedItem != null) {
             selectedItem = preloadedItem
             updateUI(preloadedItem)
+            Log.d(
+                TAG,
+                "Preloaded item id=${preloadedItem.id}, name=${preloadedItem.name}, modelUrl=${preloadedItem.modelUrl}"
+            )
             if (!preloadedItem.modelUrl.isNullOrEmpty()) {
                 load3DPreview(preloadedItem.modelUrl!!)
+            } else if (preloadedItem.id.isNotBlank()) {
+                Log.w(TAG, "Preloaded item has empty modelUrl, reloading by id=${preloadedItem.id}")
+                loadItemDetails(preloadedItem.id)
+            } else {
+                onModelUnavailable("Preloaded item has no modelUrl and no item id")
             }
         } else {
             val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
@@ -118,9 +128,12 @@ class ItemDetailsActivity : AppCompatActivity() {
             onSuccess = { item ->
                 selectedItem = item
                 updateUI(item)
+                Log.d(TAG, "Loaded item id=${item.id}, name=${item.name}, modelUrl=${item.modelUrl}")
                 // Load 3D model for preview
                 if (!item.modelUrl.isNullOrEmpty()) {
                     load3DPreview(item.modelUrl!!)
+                } else {
+                    onModelUnavailable("Firestore item has empty modelUrl (id=${item.id})")
                 }
             },
             onError = { e ->
@@ -128,9 +141,15 @@ class ItemDetailsActivity : AppCompatActivity() {
             }
         )
     }
+
+    private fun onModelUnavailable(reason: String) {
+        Log.w(TAG, reason)
+        modelLoading.visibility = View.GONE
+    }
     
-    private fun load3DPreview(modelUrl: String) {
+    private fun load3DPreview(modelUrl: String, fromRetry: Boolean = false) {
         modelLoading.visibility = View.VISIBLE
+        Log.d(TAG, "load3DPreview start (retry=$fromRetry), url=$modelUrl")
         
         val cacheSubDir = File(cacheDir, "models").apply { mkdirs() }
         val localFile = File(cacheSubDir, ModelCacheHelper.buildCacheFileName(modelUrl))
@@ -138,39 +157,42 @@ class ItemDetailsActivity : AppCompatActivity() {
         // Check cache
         if (localFile.exists() && localFile.length() > 0) {
             Log.d(TAG, "Using cached model for preview: ${localFile.absolutePath}")
-            loadModelIntoScene(localFile)
-            return
+            if (loadModelIntoScene(localFile)) return
+            runCatching { localFile.delete() }
+            if (fromRetry) {
+                modelLoading.visibility = View.GONE
+                return
+            }
         }
 
-        // Download model
-        val storage = FirebaseStorage.getInstance()
-        val modelRef = try {
-            when {
-                modelUrl.startsWith("gs://") || modelUrl.startsWith("https://firebasestorage.googleapis.com/") ->
-                    storage.getReferenceFromUrl(modelUrl)
-                modelUrl.startsWith("http") -> {
-                    modelLoading.visibility = View.GONE
-                    return
+        ModelDownloadHelper.downloadToFile(
+            modelUrl = modelUrl,
+            targetFile = localFile,
+            onSuccess = {
+                Log.d(TAG, "Preview download success: ${localFile.absolutePath}")
+                val loaded = loadModelIntoScene(localFile)
+                if (!loaded) {
+                    runCatching { localFile.delete() }
+                    if (!fromRetry) {
+                        load3DPreview(modelUrl, fromRetry = true)
+                    }
                 }
-                else -> storage.reference.child(modelUrl.trimStart('/'))
+            },
+            onFailure = { e ->
+                modelLoading.visibility = View.GONE
+                Log.e(TAG, "Download error for preview", e)
+                Toast.makeText(
+                    this,
+                    "Preview yuklanmadi: ${ModelDownloadHelper.toUserMessage(e)}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (localFile.exists()) localFile.delete()
             }
-        } catch (e: Exception) {
-            modelLoading.visibility = View.GONE
-            Log.e(TAG, "Invalid model URL: $modelUrl", e)
-            return
-        }
-        
-        modelRef.getFile(localFile).addOnSuccessListener {
-            loadModelIntoScene(localFile)
-        }.addOnFailureListener { e ->
-            modelLoading.visibility = View.GONE
-            Log.e(TAG, "Download error for preview", e)
-            if (localFile.exists()) localFile.delete()
-        }
+        )
     }
     
-    private fun loadModelIntoScene(file: File) {
-        try {
+    private fun loadModelIntoScene(file: File): Boolean {
+        return try {
             if (modelNode != null) {
                 sceneView.removeChildNode(modelNode!!)
                 modelNode = null
@@ -187,10 +209,11 @@ class ItemDetailsActivity : AppCompatActivity() {
             sceneView.addChildNode(modelNode!!)
             modelLoading.visibility = View.GONE
             startPreviewRotation()
-            
+            true
         } catch (e: Exception) {
             modelLoading.visibility = View.GONE
             Log.e(TAG, "Unable to load model for preview", e)
+            false
         }
     }
     
@@ -215,7 +238,7 @@ class ItemDetailsActivity : AppCompatActivity() {
         gotoStoreButton.text = getString(R.string.more_info_wiki)
         gotoStoreButton.setOnClickListener {
              val url = "https://en.wikipedia.org/wiki/${item.name}"
-             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+             startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }
         
         setupGenericButtons()
@@ -264,7 +287,7 @@ class ItemDetailsActivity : AppCompatActivity() {
     private fun updateFavoriteIcon(button: FloatingActionButton, isFavorite: Boolean) {
         if (isFavorite) {
             button.setImageResource(R.drawable.ic_favorite_filled)
-            button.setColorFilter(android.graphics.Color.parseColor("#FF4081")) // Pink tint
+            button.setColorFilter("#FF4081".toColorInt()) // Pink tint
         } else {
             button.setImageResource(R.drawable.ic_favorite_border)
             button.setColorFilter(android.graphics.Color.WHITE) // White tint
@@ -273,6 +296,7 @@ class ItemDetailsActivity : AppCompatActivity() {
     
     private fun downloadAndOpen(url: String, isAR: Boolean) {
         if (::loadingLayout.isInitialized) loadingLayout.visibility = View.VISIBLE
+        Log.d(TAG, "downloadAndOpen start isAR=$isAR url=$url")
         
         val cacheSubDir = File(cacheDir, "models").apply { mkdirs() }
         val localFile = File(cacheSubDir, ModelCacheHelper.buildCacheFileName(url))
@@ -285,44 +309,30 @@ class ItemDetailsActivity : AppCompatActivity() {
             return
         }
 
-        val storage = FirebaseStorage.getInstance()
-        val modelRef = try {
-            when {
-                url.startsWith("gs://") || url.startsWith("https://firebasestorage.googleapis.com/") ->
-                    storage.getReferenceFromUrl(url)
-                url.startsWith("http") -> {
-                    if (::loadingLayout.isInitialized) loadingLayout.visibility = View.GONE
-                    Toast.makeText(this, "Only Firebase Storage URLs are supported", Toast.LENGTH_SHORT).show()
-                    return
-                }
-                else -> storage.reference.child(url.trimStart('/'))
-            }
-        } catch (e: Exception) {
-            if (::loadingLayout.isInitialized) loadingLayout.visibility = View.GONE
-            Toast.makeText(this, "Invalid model URL: ${e.message}", Toast.LENGTH_SHORT).show()
-            Log.e(TAG, "Invalid model URL: $url", e)
-            return
-        }
-        
-        try {
-            modelRef.getFile(localFile).addOnSuccessListener {
+        ModelDownloadHelper.downloadToFile(
+            modelUrl = url,
+            targetFile = localFile,
+            onSuccess = {
+                Log.d(TAG, "Download success: ${localFile.absolutePath}")
                 if (::loadingLayout.isInitialized) loadingLayout.visibility = View.GONE
                 if (isAR) openAR(localFile) else open3D(localFile)
-            }.addOnFailureListener { e ->
+            },
+            onFailure = { e ->
                 if (::loadingLayout.isInitialized) loadingLayout.visibility = View.GONE
-                Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    ModelDownloadHelper.toUserMessage(e),
+                    Toast.LENGTH_SHORT
+                ).show()
                 Log.e(TAG, "Download error", e)
                 if (localFile.exists()) localFile.delete()
             }
-        } catch (e: Exception) {
-            if (::loadingLayout.isInitialized) loadingLayout.visibility = View.GONE
-            Log.e(TAG, "File creation error", e)
-        }
+        )
     }
     
     private fun openAR(file: File) {
         val intent = Intent(this, OpenCameraActivity::class.java).apply {
-            putExtra(EXTRA_MODEL_FILENAME, file.name)
+            putExtra(EXTRA_MODEL_FILENAME, file.absolutePath)
              putExtra("model_length", 0.5f)
              putExtra("model_width", 0.5f)
              putExtra("model_height", 0.5f)
@@ -333,7 +343,7 @@ class ItemDetailsActivity : AppCompatActivity() {
     
     private fun open3D(file: File) {
         val intent = Intent(this, ModelViewActivity::class.java).apply {
-            putExtra(EXTRA_MODEL_FILENAME, file.name)
+            putExtra(EXTRA_MODEL_FILENAME, file.absolutePath)
         }
         startActivity(intent)
     }

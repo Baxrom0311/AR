@@ -1,8 +1,8 @@
 package com.huji.couchmirage.utils
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.edit
 
 object ThemeManager {
     private const val PREFS_NAME = "theme_prefs"
@@ -28,7 +28,9 @@ object ThemeManager {
     fun toggleTheme(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val current = prefs.getBoolean(KEY_IS_DARK_MODE, true)
-        prefs.edit().putBoolean(KEY_IS_DARK_MODE, !current).apply()
+        prefs.edit {
+            putBoolean(KEY_IS_DARK_MODE, !current)
+        }
         
         applyTheme(context)
     }

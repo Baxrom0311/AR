@@ -4,6 +4,7 @@
     android:id="@+id/bottomPanel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:baselineAligned="false"
     android:background="@drawable/bg_glass_panel"
     android:gravity="center"
     android:padding="12dp"
@@ -23,6 +24,7 @@
             android:layout_gravity="center"
             android:layout_margin="5dp"
             android:src="@drawable/ic_3d_cube"
+            android:contentDescription="@string/content_desc_place_model"
             app:backgroundTint="@color/colorPrimary"
             app:borderWidth="1dp"
             app:rippleColor="@color/camera_menu_btn_ripple" />
@@ -41,6 +43,7 @@
             android:layout_gravity="center"
             android:layout_margin="5dp"
             android:src="@drawable/ic_camera"
+            android:contentDescription="@string/content_desc_take_photo"
             app:backgroundTint="@color/colorPrimary"
             app:borderWidth="1dp"
             app:rippleColor="@color/camera_menu_btn_ripple" />
@@ -58,7 +61,8 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:layout_margin="5dp"
-            android:src="@drawable/close_96"
+            android:src="@drawable/ic_close"
+            android:contentDescription="@string/content_desc_clear_scene"
             android:visibility="gone"
             app:backgroundTint="#E53935"
             app:borderWidth="1dp"

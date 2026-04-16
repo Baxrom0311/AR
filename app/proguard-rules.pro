@@ -1,16 +1,18 @@
 # Add project specific ProGuard rules here.
 
 # Firebase Firestore data classes - keep for serialization
--keep class com.bakhrom.fizika.catalog.CelestialBody { *; }
--keep class com.bakhrom.fizika.catalog.Category { *; }
+-keep class com.huji.couchmirage.catalog.CelestialBody { *; }
+-keep class com.huji.couchmirage.catalog.Category { *; }
 
 # Firebase
 -keep class com.google.firebase.** { *; }
 -dontwarn com.google.firebase.**
 
-# Sceneform
--keep class com.google.ar.sceneform.** { *; }
--dontwarn com.google.ar.sceneform.**
+# AR / SceneView
+-keep class com.google.ar.core.** { *; }
+-dontwarn com.google.ar.core.**
+-keep class io.github.sceneview.** { *; }
+-dontwarn io.github.sceneview.**
 
 # Glide
 -keep public class * implements com.bumptech.glide.module.GlideModule

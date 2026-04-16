@@ -16,6 +16,7 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     companion object {
+        private const val TAG = "MainActivity"
         private const val TAG_HOME = "main_home"
         private const val TAG_FAVORITES = "main_favorites"
         private const val TAG_SETTINGS = "main_settings"
@@ -34,7 +35,7 @@ class MainActivity : AppCompatActivity() {
         try {
             com.google.firebase.FirebaseApp.initializeApp(this)
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e(TAG, "Firebase initialization failed", e)
         }
 
         bottomNav = findViewById(R.id.bottom_nav)
