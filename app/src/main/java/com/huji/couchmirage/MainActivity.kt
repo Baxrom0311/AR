@@ -3,7 +3,6 @@ package com.huji.couchmirage
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.huji.couchmirage.fragments.FavoritesFragment
@@ -31,12 +30,6 @@ class MainActivity : AppCompatActivity() {
         applySavedDarkMode()
 
         setContentView(R.layout.activity_main_nav)
-
-        try {
-            com.google.firebase.FirebaseApp.initializeApp(this)
-        } catch (e: Exception) {
-            android.util.Log.e(TAG, "Firebase initialization failed", e)
-        }
 
         bottomNav = findViewById(R.id.bottom_nav)
         

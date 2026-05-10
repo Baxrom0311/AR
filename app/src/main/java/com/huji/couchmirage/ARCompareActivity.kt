@@ -490,13 +490,14 @@ class ARCompareActivity : AppCompatActivity() {
             return
         }
 
-        if (body.modelUrl.isNullOrEmpty()) {
+        val modelUrl = body.modelUrl
+        if (modelUrl.isNullOrEmpty()) {
             onComplete()
             return
         }
 
         val modelCacheDir = File(cacheDir, "models").apply { mkdirs() }
-        val localFile = File(modelCacheDir, ModelCacheHelper.buildCacheFileName(body.modelUrl!!))
+        val localFile = File(modelCacheDir, ModelCacheHelper.buildCacheFileName(modelUrl))
 
         if (localFile.exists() && localFile.length() > 0) {
             buildAndPlaceModel(localFile, index, placementId, isAir, onComplete)
@@ -505,7 +506,7 @@ class ARCompareActivity : AppCompatActivity() {
                 runCatching { localFile.delete() }
             }
             ModelDownloadHelper.downloadToFile(
-                modelUrl = body.modelUrl!!,
+                modelUrl = modelUrl,
                 targetFile = localFile,
                 onSuccess = {
                     buildAndPlaceModel(localFile, index, placementId, isAir, onComplete)

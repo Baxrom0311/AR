@@ -4,8 +4,10 @@
     <string name="camera_load_animation_text">Boshlash uchun telefonni harakatlantiring</string>
     <string name="default_text">Ma\'lumot yo\'q</string>
     <string name="camera_permission_required">AR uchun kamera ruxsati kerak</string>
+    <string name="storage_permission_required">Screenshot saqlash uchun xotira ruxsati kerak</string>
     <string name="no_3d_model">3D model mavjud emas</string>
     <string name="more_info_wiki">Batafsil (Wiki)</string>
+    <string name="browser_not_available">Brauzer topilmadi</string>
     <string name="ar_view_title">AR ko\'rish</string>
     <string name="add_planet">➕ Sayyora qo\'shish</string>
     <string name="place_in_space">🚀 Fazoga joylashtirish</string>

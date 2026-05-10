@@ -5,6 +5,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.huji.couchmirage.catalog.CelestialBody
 import com.huji.couchmirage.catalog.FirebaseRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
 sealed class PlanetsUiState {
     data object Loading : PlanetsUiState()
@@ -13,8 +15,9 @@ sealed class PlanetsUiState {
     data class Error(val message: String) : PlanetsUiState()
 }
 
-class PlanetsViewModel(
-    private val repository: FirebaseRepository = FirebaseRepository.instance
+@HiltViewModel
+class PlanetsViewModel @Inject constructor(
+    private val repository: FirebaseRepository
 ) : ViewModel() {
 
     private val _uiState = MutableLiveData<PlanetsUiState>(PlanetsUiState.Loading)
