@@ -91,7 +91,7 @@ class OpenCameraActivity : AppCompatActivity() {
         checkIntentForModel()
 
         if (!isArSupportedOnDevice()) {
-            Toast.makeText(this, "Qurilmada ARCore qo'llab-quvvatlanmaydi", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.ar_not_supported, Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -224,7 +224,11 @@ class OpenCameraActivity : AppCompatActivity() {
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize AR SceneView", e)
-            Toast.makeText(this, "AR initialization failed: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.ar_init_failed, e.message ?: ""),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -320,7 +324,7 @@ class OpenCameraActivity : AppCompatActivity() {
         if (resolvedFile != null) {
             file = resolvedFile
             isModelLoaded = true
-            Toast.makeText(this, "Model valid", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.model_valid, Toast.LENGTH_SHORT).show()
             
             if (intent.getBooleanExtra("auto_place", false)) {
                 autoPlaceRequested = true
@@ -389,13 +393,17 @@ class OpenCameraActivity : AppCompatActivity() {
              // If the user hit a plane, show shadows.
              val hitIsPlane = bestHit.trackable is Plane
              placeModel(anchor, isAir = !hitIsPlane, existingAnchorNode = newAnchorNode)
-             Toast.makeText(this, if (hitIsPlane) "Yuzaga joylashtirildi (Barqaror)" else "Nuqtaga joylashtirildi", Toast.LENGTH_SHORT).show()
+             Toast.makeText(
+                this,
+                if (hitIsPlane) R.string.placed_on_surface_stable else R.string.placed_on_point,
+                Toast.LENGTH_SHORT
+            ).show()
              return
          }
 
          // 2. Fallback: Place in front of camera (Floating) if no surface found
          if (session.getAllTrackables(Plane::class.java).isEmpty()) {
-             Toast.makeText(this, "Yaxshiroq joylashtirish uchun telefonni harakatlantiring", Toast.LENGTH_SHORT).show()
+             Toast.makeText(this, R.string.move_phone_to_detect, Toast.LENGTH_SHORT).show()
          }
          
          val camera = frame.camera
@@ -406,7 +414,7 @@ class OpenCameraActivity : AppCompatActivity() {
          sceneView.addChildNode(newAnchorNode)
          
          placeModel(anchor, isAir = true, existingAnchorNode = newAnchorNode)
-         Toast.makeText(this, "Fazoga joylashtirildi", Toast.LENGTH_SHORT).show()
+         Toast.makeText(this, R.string.placed_in_air, Toast.LENGTH_SHORT).show()
     }
 
     private fun placeModel(anchor: com.google.ar.core.Anchor?, isAir: Boolean, existingAnchorNode: AnchorNode? = null) {
@@ -494,7 +502,7 @@ class OpenCameraActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 if (requestId != placementRequestId) return@launch
                 Log.e(TAG, "Failed to load model", e)
-                Toast.makeText(this@OpenCameraActivity, "Model yuklanmadi", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@OpenCameraActivity, R.string.model_load_failed, Toast.LENGTH_SHORT).show()
                 if (modelFile.absolutePath.startsWith(File(cacheDir, "models").absolutePath)) {
                     runCatching { modelFile.delete() }
                 }
@@ -522,7 +530,7 @@ class OpenCameraActivity : AppCompatActivity() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastInsideWarningMs < INSIDE_WARNING_COOLDOWN_MS) return
         lastInsideWarningMs = now
-        Toast.makeText(this, "Siz model ichida qolib ketdingiz, orqaga yuring", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.inside_model_warning, Toast.LENGTH_SHORT).show()
     }
 
     private fun onClear(invalidatePlacementRequest: Boolean = true) {
@@ -547,7 +555,7 @@ class OpenCameraActivity : AppCompatActivity() {
                 placeModelInAir()
             } else {
                 isRepositionMode = true
-                Toast.makeText(this, "Yangi joyni bosing", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.tap_new_location, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -589,7 +597,7 @@ class OpenCameraActivity : AppCompatActivity() {
     
     private fun takeScreenshot() {
         if (!::sceneView.isInitialized) {
-            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -600,7 +608,7 @@ class OpenCameraActivity : AppCompatActivity() {
 
         val view = sceneView
         if (view.width <= 0 || view.height <= 0) {
-            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -651,7 +659,7 @@ class OpenCameraActivity : AppCompatActivity() {
                         runOnUiThread { saveScreenshot(bitmap) }
                     } else {
                         runOnUiThread {
-                            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@OpenCameraActivity, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
                         }
                     }
                 } finally {
@@ -661,7 +669,7 @@ class OpenCameraActivity : AppCompatActivity() {
         } catch (e: Exception) {
             handlerThread?.quitSafely()
             Log.e(TAG, "PixelCopy request failed", e)
-            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
         }
     }
     
@@ -676,7 +684,7 @@ class OpenCameraActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error saving screenshot", e)
-            Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_save_error, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -688,13 +696,13 @@ class OpenCameraActivity : AppCompatActivity() {
         }
         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
         if (uri == null) {
-            Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_save_error, Toast.LENGTH_SHORT).show()
             return
         }
         contentResolver.openOutputStream(uri)?.use { outputStream ->
             bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
         }
-        Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
     }
 
     @Suppress("DEPRECATION")
@@ -709,7 +717,7 @@ class OpenCameraActivity : AppCompatActivity() {
         }
         // Make the image appear in the Gallery immediately.
         MediaStore.Images.Media.insertImage(contentResolver, file.absolutePath, filename, null)
-        Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
     }
 
     private fun tryAutoPlaceModel() {

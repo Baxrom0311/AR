@@ -157,7 +157,11 @@ class ModelViewActivity : AppCompatActivity() {
             Log.d(TAG, "Loading model from: ${file.absolutePath}")
             loadModel(file)
         } else {
-            val errorMsg = if (file == null) "Model file not provided" else "Model file not found: ${file.absolutePath}"
+            val errorMsg = if (file == null) {
+                getString(R.string.model_file_not_provided)
+            } else {
+                getString(R.string.model_file_not_found, file.absolutePath)
+            }
             Toast.makeText(this, errorMsg, Toast.LENGTH_LONG).show()
             Log.e(TAG, errorMsg)
             finish()
@@ -380,11 +384,15 @@ class ModelViewActivity : AppCompatActivity() {
                   applyScale()
                   
                   sceneView.addChildNode(node)
-                  Toast.makeText(this@ModelViewActivity, "Model yuklandi ✓", Toast.LENGTH_SHORT).show()
+                  Toast.makeText(this@ModelViewActivity, R.string.model_loaded_ok, Toast.LENGTH_SHORT).show()
                   
               } catch (e: Exception) {
                   Log.e(TAG, "Unable to load model", e)
-                  Toast.makeText(this@ModelViewActivity, "Xato: ${e.message}", Toast.LENGTH_LONG).show()
+                  Toast.makeText(
+                      this@ModelViewActivity,
+                      getString(R.string.model_error_with_message, e.message ?: ""),
+                      Toast.LENGTH_LONG
+                  ).show()
               }
           }
     }

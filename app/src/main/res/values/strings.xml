@@ -90,4 +90,76 @@
     <string name="content_desc_clear_selection">Tanlovni tozalash</string>
     <string name="content_desc_back_to_previous">Oldingi sahifaga qaytish</string>
 
+    <!-- Runtime messages (Toasts / Dialogs) -->
+    <!-- AR common -->
+    <string name="ar_not_supported">Qurilmada ARCore qo\'llab-quvvatlanmaydi</string>
+    <string name="ar_session_not_ready">AR sessiyasi hali tayyor emas</string>
+    <string name="ar_init_failed">AR initialization failed: %1$s</string>
+    <string name="move_phone_to_detect">Yaxshiroq joylashtirish uchun telefonni harakatlantiring</string>
+    <string name="move_phone_shorter">Kamerani harakatga keltiring</string>
+    <string name="placed_on_surface_stable">Yuzaga joylashtirildi (Barqaror)</string>
+    <string name="placed_on_point">Nuqtaga joylashtirildi</string>
+    <string name="placed_in_air">Fazoga joylashtirildi</string>
+    <string name="models_placed_in_air">Modellar fazoga joylashtirildi!</string>
+    <string name="tap_new_location">Yangi joyni bosing</string>
+    <string name="inside_model_warning">Siz model ichida qolib ketdingiz, orqaga yuring</string>
+    <string name="model_valid">Model valid</string>
+    <string name="model_load_failed">Model yuklanmadi</string>
+    <string name="model_loaded_ok">Model yuklandi ✓</string>
+
+    <!-- ARCompare -->
+    <string name="ar_compare_tip_long">Joylarni aniqlash uchun telefonni harakatlantiring va ekranga bosing</string>
+    <string name="ar_compare_max_items">Maksimal %1$d ta obyekt solishtiriladi</string>
+    <string name="ar_compare_max_select">Maksimal %1$d ta obyekt tanlang</string>
+    <string name="ar_compare_select_first">Avval sayyora tanlang</string>
+    <string name="ar_compare_data_load_error">Ma\'lumotlarni yuklashda xatolik</string>
+    <string name="ar_compare_select_title">Sayyoralarni tanlang</string>
+    <string name="dialog_add">Qo\'shish</string>
+    <string name="dialog_cancel">Bekor</string>
+
+    <!-- AR selection -->
+    <string name="ar_selection_min_two">Kamida 2 ta element tanlang</string>
+    <string name="ar_selection_max_items">Maksimal %1$d ta element tanlash mumkin</string>
+    <string name="error_generic_with_message">Xatolik: %1$s</string>
+    <string name="error_happened_with_message">Xatolik yuz berdi: %1$s</string>
+
+    <!-- Screenshot -->
+    <string name="screenshot_failed">Screenshot olinmadi</string>
+    <string name="screenshot_save_error">Saqlashda xato</string>
+    <string name="screenshot_saved">Rasm saqlandi: Galereya/AstronomyAR</string>
+
+    <!-- Item details -->
+    <string name="item_id_not_found">Item ID not found</string>
+    <string name="preview_load_failed">Preview yuklanmadi: %1$s</string>
+    <string name="favorite_added">Sevimlilarga qo\'shildi</string>
+    <string name="favorite_removed">Sevimlilardan olib tashlandi</string>
+
+    <!-- Category -->
+    <string name="category_id_not_found">Kategoriya ID topilmadi</string>
+    <string name="category_empty">Bu kategoriyada hech narsa yo\'q</string>
+
+    <!-- Model view -->
+    <string name="model_file_not_provided">Model file not provided</string>
+    <string name="model_file_not_found">Model file not found: %1$s</string>
+    <string name="model_error_with_message">Xato: %1$s</string>
+
+    <!-- Settings -->
+    <string name="dark_mode_enabled">yoqildi</string>
+    <string name="dark_mode_disabled">o\'chirildi</string>
+    <string name="dark_mode_status_format">Qorong\'u rejim %1$s</string>
+    <string name="language_not_supported_yet">Til sozlamalari keyingi versiyada qo\'shiladi</string>
+    <string name="setting_title_status_format">%1$s %2$s</string>
+    <string name="cache_cleared_format">Kesh tozalandi: %1$d fayl</string>
+
+    <!-- Settings labels &amp; about dialog -->
+    <string name="settings_notifications">Bildirishnomalar</string>
+    <string name="settings_dark_mode">Qorong\'u rejim</string>
+    <string name="settings_language_label">Til: O\'zbekcha</string>
+    <string name="settings_clear_cache">Keshni tozalash</string>
+    <string name="settings_about">Ilova haqida</string>
+    <string name="about_title">Ilova haqida</string>
+    <string name="about_message_format">Astronomy AR\nVersiya %1$s\n\nQuyosh tizimini ARda o\'rganish uchun mo\'ljallangan.</string>
+    <string name="dialog_close">Yopish</string>
+    <string name="error_loading_details">Error loading details: %1$s</string>
+
 </resources>

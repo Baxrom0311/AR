@@ -52,7 +52,7 @@ class ARSelectionActivity : AppCompatActivity() {
 
             btnCompare.setOnClickListener {
                 if (selectedItemIds.size < 2) {
-                    Toast.makeText(this, "Kamida 2 ta element tanlang", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.ar_selection_min_two, Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 openARCompare()
@@ -64,7 +64,11 @@ class ARSelectionActivity : AppCompatActivity() {
             loadAllItems()
         } catch (e: Exception) {
             android.util.Log.e(tag, "Failed to initialize AR selection", e)
-            Toast.makeText(this, "Xatolik yuz berdi: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.error_happened_with_message, e.message ?: ""),
+                Toast.LENGTH_LONG
+            ).show()
             finish()
         }
     }
@@ -81,7 +85,11 @@ class ARSelectionActivity : AppCompatActivity() {
             },
             onError = { e ->
                 progressBar.visibility = View.GONE
-                Toast.makeText(this, "Xatolik: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.error_generic_with_message, e.message ?: ""),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         )
     }
@@ -95,7 +103,11 @@ class ARSelectionActivity : AppCompatActivity() {
     private fun updateSelection(itemId: String, isChecked: Boolean): Boolean {
         if (isChecked) {
             if (!selectedItemIds.contains(itemId) && selectedItemIds.size >= maxSelectableItems) {
-                Toast.makeText(this, "Maksimal $maxSelectableItems ta element tanlash mumkin", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.ar_selection_max_items, maxSelectableItems),
+                    Toast.LENGTH_SHORT
+                ).show()
                 return false
             }
             selectedItemIds.add(itemId)
@@ -118,7 +130,7 @@ class ARSelectionActivity : AppCompatActivity() {
     private fun openARCompare() {
         val selectedBodies = allItems.filter { selectedItemIds.contains(it.id) }
         if (selectedBodies.size < 2) {
-            Toast.makeText(this, "Kamida 2 ta element tanlang", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.ar_selection_min_two, Toast.LENGTH_SHORT).show()
             return
         }
 

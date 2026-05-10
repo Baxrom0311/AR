@@ -115,7 +115,7 @@ class ItemDetailsActivity : AppCompatActivity() {
             if (itemId != null) {
                 loadItemDetails(itemId)
             } else {
-                showError("Item ID not found")
+                showError(getString(R.string.item_id_not_found))
                 finish()
             }
         }
@@ -139,7 +139,7 @@ class ItemDetailsActivity : AppCompatActivity() {
                 }
             },
             onError = { e ->
-                showError("Error loading details: ${e.message}")
+                showError(getString(R.string.error_loading_details, e.message ?: ""))
             }
         )
     }
@@ -185,7 +185,7 @@ class ItemDetailsActivity : AppCompatActivity() {
                 Log.e(TAG, "Download error for preview", e)
                 Toast.makeText(
                     this,
-                    "Preview yuklanmadi: ${ModelDownloadHelper.toUserMessage(e)}",
+                    getString(R.string.preview_load_failed, ModelDownloadHelper.toUserMessage(e)),
                     Toast.LENGTH_SHORT
                 ).show()
                 if (localFile.exists()) localFile.delete()
@@ -291,7 +291,7 @@ class ItemDetailsActivity : AppCompatActivity() {
                 val newState = com.huji.couchmirage.utils.FavoritesManager.toggleFavorite(this, item.id)
                 updateFavoriteIcon(favButton, newState)
                 
-                val msg = if (newState) "Sevimlilarga qo'shildi" else "Sevimlilardan olib tashlandi"
+                val msg = if (newState) getString(R.string.favorite_added) else getString(R.string.favorite_removed)
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             }
         }

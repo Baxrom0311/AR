@@ -73,7 +73,11 @@ class HomeFragment : Fragment() {
                         emptyContainer.visibility = View.VISIBLE
                         recyclerView.visibility = View.GONE
                     }
-                    Toast.makeText(requireContext(), "Xatolik: ${state.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.error_generic_with_message, state.message),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
