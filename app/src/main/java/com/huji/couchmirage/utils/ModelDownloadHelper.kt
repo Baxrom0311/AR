@@ -10,14 +10,27 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.atomic.AtomicInteger
 
 object ModelDownloadHelper {
 
     private const val TAG = "ModelDownloadHelper"
     private const val CONNECT_TIMEOUT_MS = 20_000
     private const val READ_TIMEOUT_MS = 60_000
+    private const val DOWNLOAD_POOL_SIZE = 3
 
-    private val ioExecutor = Executors.newCachedThreadPool()
+    // Bounded pool: large concurrent downloads (e.g. ARCompareActivity placing
+    // 5 models at once combined with retries) must not spawn unbounded threads.
+    private val ioExecutor = Executors.newFixedThreadPool(
+        DOWNLOAD_POOL_SIZE,
+        object : ThreadFactory {
+            private val counter = AtomicInteger(1)
+            override fun newThread(r: Runnable) = Thread(r, "model-download-${counter.getAndIncrement()}").apply {
+                isDaemon = true
+            }
+        }
+    )
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun downloadToFile(

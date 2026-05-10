@@ -3,7 +3,9 @@ package com.huji.couchmirage
 import android.annotation.SuppressLint
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
@@ -33,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileOutputStream
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,6 +49,8 @@ class OpenCameraActivity : AppCompatActivity() {
     
     private val TAG = "OpenCameraActivity"
     private val CAMERA_PERMISSION_REQUEST_CODE = 1001
+    private val STORAGE_PERMISSION_REQUEST_CODE = 1003
+    private val PIXEL_COPY_TIMEOUT_MS = 5_000L
 
     private lateinit var sceneView: ARSceneView
     var file: File? = null
@@ -119,12 +124,21 @@ class OpenCameraActivity : AppCompatActivity() {
     
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                initializeAR()
-            } else {
-                Toast.makeText(this, R.string.camera_permission_required, Toast.LENGTH_LONG).show()
-                finish()
+        when (requestCode) {
+            CAMERA_PERMISSION_REQUEST_CODE -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    initializeAR()
+                } else {
+                    Toast.makeText(this, R.string.camera_permission_required, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+            }
+            STORAGE_PERMISSION_REQUEST_CODE -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    takeScreenshot()
+                } else {
+                    Toast.makeText(this, R.string.storage_permission_required, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -552,10 +566,35 @@ class OpenCameraActivity : AppCompatActivity() {
             takeScreenshot()
         }
     }
+
+    /**
+     * On API < 29 writing via [MediaStore.Images.Media.EXTERNAL_CONTENT_URI]
+     * still requires WRITE_EXTERNAL_STORAGE. On API >= 29 scoped storage
+     * handles it and no runtime permission is needed.
+     */
+    private fun ensureStoragePermissionOrRequest(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
+        val granted = ActivityCompat.checkSelfPermission(
+            this,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return true
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+            STORAGE_PERMISSION_REQUEST_CODE
+        )
+        return false
+    }
     
     private fun takeScreenshot() {
         if (!::sceneView.isInitialized) {
             Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!ensureStoragePermissionOrRequest()) {
+            // Will retry after permission result.
             return
         }
 
@@ -577,18 +616,39 @@ class OpenCameraActivity : AppCompatActivity() {
             handlerThread = pixelCopyThread
             pixelCopyThread.start()
             val threadClosed = AtomicBoolean(false)
+            val callbackFired = AtomicBoolean(false)
+            val pixelCopyHandler = android.os.Handler(pixelCopyThread.looper)
+            val mainHandler = android.os.Handler(mainLooper)
             val closeThread = {
                 if (threadClosed.compareAndSet(false, true)) {
                     pixelCopyThread.quitSafely()
                 }
             }
 
+            // Safety net: if the vendor PixelCopy implementation never fires the
+            // callback (seen on some OEMs), release the thread after a timeout.
+            val timeoutRunnable = Runnable {
+                if (callbackFired.compareAndSet(false, true)) {
+                    Log.w(TAG, "PixelCopy timed out after $PIXEL_COPY_TIMEOUT_MS ms")
+                    Toast.makeText(
+                        this@OpenCameraActivity,
+                        "Screenshot olinmadi",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    closeThread()
+                }
+            }
+            mainHandler.postDelayed(timeoutRunnable, PIXEL_COPY_TIMEOUT_MS)
+
             android.view.PixelCopy.request(view, bitmap, { copyResult ->
+                if (!callbackFired.compareAndSet(false, true)) {
+                    // Timed out already — bitmap is considered stale, drop it.
+                    return@request
+                }
+                mainHandler.removeCallbacks(timeoutRunnable)
                 try {
                     if (copyResult == android.view.PixelCopy.SUCCESS) {
-                        runOnUiThread {
-                            saveScreenshot(bitmap)
-                        }
+                        runOnUiThread { saveScreenshot(bitmap) }
                     } else {
                         runOnUiThread {
                             Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
@@ -597,7 +657,7 @@ class OpenCameraActivity : AppCompatActivity() {
                 } finally {
                     closeThread()
                 }
-            }, android.os.Handler(pixelCopyThread.looper))
+            }, pixelCopyHandler)
         } catch (e: Exception) {
             handlerThread?.quitSafely()
             Log.e(TAG, "PixelCopy request failed", e)
@@ -608,24 +668,48 @@ class OpenCameraActivity : AppCompatActivity() {
     private fun saveScreenshot(bitmap: android.graphics.Bitmap) {
         try {
             val filename = "AstronomyAR_${System.currentTimeMillis()}.jpg"
-            val contentValues = android.content.ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AstronomyAR")
-            }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-            uri?.let {
-                contentResolver.openOutputStream(it)?.use { outputStream ->
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
-                }
-                Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
-            } ?: run {
-                Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                saveScreenshotScopedStorage(bitmap, filename)
+            } else {
+                @Suppress("DEPRECATION")
+                saveScreenshotLegacy(bitmap, filename)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error saving screenshot", e)
             Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun saveScreenshotScopedStorage(bitmap: android.graphics.Bitmap, filename: String) {
+        val contentValues = android.content.ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AstronomyAR")
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+        if (uri == null) {
+            Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
+            return
+        }
+        contentResolver.openOutputStream(uri)?.use { outputStream ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
+        }
+        Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveScreenshotLegacy(bitmap: android.graphics.Bitmap, filename: String) {
+        val picturesDir = Environment.getExternalStoragePublicDirectory(
+            Environment.DIRECTORY_PICTURES
+        )
+        val targetDir = File(picturesDir, "AstronomyAR").apply { mkdirs() }
+        val file = File(targetDir, filename)
+        FileOutputStream(file).use { outputStream ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
+        }
+        // Make the image appear in the Gallery immediately.
+        MediaStore.Images.Media.insertImage(contentResolver, file.absolutePath, filename, null)
+        Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
     }
 
     private fun tryAutoPlaceModel() {

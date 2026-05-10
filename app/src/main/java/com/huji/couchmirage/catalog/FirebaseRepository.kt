@@ -8,7 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
 import com.huji.couchmirage.utils.Constants
-import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -109,7 +109,7 @@ class FirebaseRepository {
             .addOnSuccessListener { documents ->
                 val bodies = documents.mapNotNull { doc ->
                     try {
-                        doc.toObject(CelestialBody::class.java).copy(id = doc.id)
+                        doc.toObject(CelestialBody::class.java)?.withDocId(doc.id)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing celestial body: ${doc.id}", e)
                         null
@@ -136,7 +136,7 @@ class FirebaseRepository {
             .addOnSuccessListener { document ->
                 if (document.exists()) {
                     try {
-                        val body = document.toObject(CelestialBody::class.java)?.copy(id = document.id)
+                        val body = document.toObject(CelestialBody::class.java)?.withDocId(document.id)
                         if (body != null) {
                             Log.d(TAG, "Celestial body loaded: ${body.name}")
                             onSuccess(body)
@@ -179,7 +179,7 @@ class FirebaseRepository {
             .addOnSuccessListener { documents ->
                 val bodies = documents.mapNotNull { doc ->
                     try {
-                        doc.toObject(CelestialBody::class.java).copy(id = doc.id)
+                        doc.toObject(CelestialBody::class.java)?.withDocId(doc.id)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing celestial body: ${doc.id}", e)
                         null
@@ -201,7 +201,7 @@ class FirebaseRepository {
             .addOnSuccessListener { documents ->
                 val bodies = documents.mapNotNull { doc ->
                     try {
-                        doc.toObject(CelestialBody::class.java).copy(id = doc.id)
+                        doc.toObject(CelestialBody::class.java)?.withDocId(doc.id)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error parsing celestial body: ${doc.id}", e)
                         null
@@ -229,7 +229,7 @@ class FirebaseRepository {
         }
 
         val chunks = uniqueIds.chunked(10)
-        val collected = Collections.synchronizedMap(mutableMapOf<String, CelestialBody>())
+        val collected = ConcurrentHashMap<String, CelestialBody>()
         val pending = AtomicInteger(chunks.size)
         val failed = AtomicBoolean(false)
 
@@ -242,8 +242,10 @@ class FirebaseRepository {
 
                     documents.forEach { doc ->
                         try {
-                            val body = doc.toObject(CelestialBody::class.java).copy(id = doc.id)
-                            collected[doc.id] = body
+                            val body = doc.toObject(CelestialBody::class.java)?.withDocId(doc.id)
+                            if (body != null) {
+                                collected[doc.id] = body
+                            }
                         } catch (e: Exception) {
                             Log.e(TAG, "Error parsing celestial body: ${doc.id}", e)
                         }

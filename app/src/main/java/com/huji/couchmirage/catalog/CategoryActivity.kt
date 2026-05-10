@@ -57,8 +57,9 @@ class CategoryActivity : AppCompatActivity() {
         recyclerView.layoutManager = GridLayoutManager(this, 2)
         
         // Load Data
-        if (categoryId != null) {
-            loadCelestialBodies(categoryId!!)
+        val id = categoryId
+        if (!id.isNullOrBlank()) {
+            loadCelestialBodies(id)
         } else {
             showError("Kategoriya ID topilmadi")
         }

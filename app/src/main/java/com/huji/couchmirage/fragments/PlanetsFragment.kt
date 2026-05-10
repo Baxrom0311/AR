@@ -17,7 +17,9 @@ import com.huji.couchmirage.R
 import com.huji.couchmirage.catalog.CelestialBody
 import com.huji.couchmirage.catalog.ItemDetailsActivity
 import com.huji.couchmirage.catalog.ItemRecyclerAdapter
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class PlanetsFragment : Fragment() {
 
     private val viewModel: PlanetsViewModel by viewModels()

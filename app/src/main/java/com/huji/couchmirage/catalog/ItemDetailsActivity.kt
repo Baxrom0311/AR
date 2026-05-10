@@ -101,8 +101,9 @@ class ItemDetailsActivity : AppCompatActivity() {
                 TAG,
                 "Preloaded item id=${preloadedItem.id}, name=${preloadedItem.name}, modelUrl=${preloadedItem.modelUrl}"
             )
-            if (!preloadedItem.modelUrl.isNullOrEmpty()) {
-                load3DPreview(preloadedItem.modelUrl!!)
+            val preloadedUrl = preloadedItem.modelUrl
+            if (!preloadedUrl.isNullOrEmpty()) {
+                load3DPreview(preloadedUrl)
             } else if (preloadedItem.id.isNotBlank()) {
                 Log.w(TAG, "Preloaded item has empty modelUrl, reloading by id=${preloadedItem.id}")
                 loadItemDetails(preloadedItem.id)
@@ -130,8 +131,9 @@ class ItemDetailsActivity : AppCompatActivity() {
                 updateUI(item)
                 Log.d(TAG, "Loaded item id=${item.id}, name=${item.name}, modelUrl=${item.modelUrl}")
                 // Load 3D model for preview
-                if (!item.modelUrl.isNullOrEmpty()) {
-                    load3DPreview(item.modelUrl!!)
+                val itemUrl = item.modelUrl
+                if (!itemUrl.isNullOrEmpty()) {
+                    load3DPreview(itemUrl)
                 } else {
                     onModelUnavailable("Firestore item has empty modelUrl (id=${item.id})")
                 }
@@ -193,20 +195,20 @@ class ItemDetailsActivity : AppCompatActivity() {
     
     private fun loadModelIntoScene(file: File): Boolean {
         return try {
-            if (modelNode != null) {
-                sceneView.removeChildNode(modelNode!!)
-                modelNode = null
+            modelNode?.let {
+                sceneView.removeChildNode(it)
             }
+            modelNode = null
 
-            modelNode = ModelNode(
+            val node = ModelNode(
                 modelInstance = sceneView.modelLoader.createModelInstance(file = file),
                 scaleToUnits = 0.8f // Fit to 0.8 meters
             ).apply {
                 position = Position(0f, -0.4f, -1.0f) // Push back and center
                 rotation = Rotation(0f, 0f, 0f)
             }
-            
-            sceneView.addChildNode(modelNode!!)
+            modelNode = node
+            sceneView.addChildNode(node)
             modelLoading.visibility = View.GONE
             startPreviewRotation()
             true
@@ -237,8 +239,17 @@ class ItemDetailsActivity : AppCompatActivity() {
         
         gotoStoreButton.text = getString(R.string.more_info_wiki)
         gotoStoreButton.setOnClickListener {
-             val url = "https://en.wikipedia.org/wiki/${item.name}"
-             startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+             // Encode item name so spaces, diacritics and non-ASCII letters produce a valid URL.
+             val encodedName = android.net.Uri.encode(item.name)
+             val url = "https://en.wikipedia.org/wiki/$encodedName"
+             val browserIntent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                 addCategory(Intent.CATEGORY_BROWSABLE)
+             }
+             if (browserIntent.resolveActivity(packageManager) != null) {
+                 startActivity(browserIntent)
+             } else {
+                 Toast.makeText(this, R.string.browser_not_available, Toast.LENGTH_SHORT).show()
+             }
         }
         
         setupGenericButtons()
@@ -247,8 +258,9 @@ class ItemDetailsActivity : AppCompatActivity() {
     private fun setupButtons() {
         arButton.setOnClickListener {
             selectedItem?.let { item ->
-                if (!item.modelUrl.isNullOrEmpty()) {
-                    downloadAndOpen(item.modelUrl!!, isAR = true)
+                val url = item.modelUrl
+                if (!url.isNullOrEmpty()) {
+                    downloadAndOpen(url, isAR = true)
                 } else {
                     Toast.makeText(this, R.string.no_3d_model, Toast.LENGTH_SHORT).show()
                 }
@@ -257,8 +269,9 @@ class ItemDetailsActivity : AppCompatActivity() {
         
         view3DButton.setOnClickListener {
             selectedItem?.let { item ->
-                if (!item.modelUrl.isNullOrEmpty()) {
-                    downloadAndOpen(item.modelUrl!!, isAR = false)
+                val url = item.modelUrl
+                if (!url.isNullOrEmpty()) {
+                    downloadAndOpen(url, isAR = false)
                 } else {
                     Toast.makeText(this, R.string.no_3d_model, Toast.LENGTH_SHORT).show()
                 }
