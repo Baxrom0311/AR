@@ -37,26 +37,31 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        setupSettingsItem(view.findViewById(R.id.setting_notifications), "Bildirishnomalar") {
-            togglePreference(keyNotifications, "Bildirishnomalar")
+        val notificationsTitle = getString(R.string.settings_notifications)
+        setupSettingsItem(view.findViewById(R.id.setting_notifications), notificationsTitle) {
+            togglePreference(keyNotifications, notificationsTitle)
         }
 
-        setupSettingsItem(view.findViewById(R.id.setting_dark_mode), "Qorong'u rejim") {
+        setupSettingsItem(view.findViewById(R.id.setting_dark_mode), getString(R.string.settings_dark_mode)) {
             com.huji.couchmirage.utils.ThemeManager.toggleTheme(requireContext())
             val isDark = com.huji.couchmirage.utils.ThemeManager.isDarkMode(requireContext())
-            val status = if (isDark) "yoqildi" else "o'chirildi"
-            Toast.makeText(requireContext(), "Qorong'u rejim $status", Toast.LENGTH_SHORT).show()
+            val statusResId = if (isDark) R.string.dark_mode_enabled else R.string.dark_mode_disabled
+            Toast.makeText(
+                requireContext(),
+                getString(R.string.dark_mode_status_format, getString(statusResId)),
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
-        setupSettingsItem(view.findViewById(R.id.setting_language), "Til: O'zbekcha") {
-            Toast.makeText(requireContext(), "Til sozlamalari keyingi versiyada qo'shiladi", Toast.LENGTH_SHORT).show()
+        setupSettingsItem(view.findViewById(R.id.setting_language), getString(R.string.settings_language_label)) {
+            Toast.makeText(requireContext(), R.string.language_not_supported_yet, Toast.LENGTH_SHORT).show()
         }
 
-        setupSettingsItem(view.findViewById(R.id.setting_cache), "Keshni tozalash") {
+        setupSettingsItem(view.findViewById(R.id.setting_cache), getString(R.string.settings_clear_cache)) {
             clearCaches()
         }
 
-        setupSettingsItem(view.findViewById(R.id.setting_about), "Ilova haqida") {
+        setupSettingsItem(view.findViewById(R.id.setting_about), getString(R.string.settings_about)) {
             showAboutDialog()
         }
 
@@ -83,8 +88,12 @@ class SettingsFragment : Fragment() {
         // This function now only handles generic boolean prefs like notifications
 
 
-        val status = if (newValue) "yoqildi" else "o'chirildi"
-        Toast.makeText(requireContext(), "$title $status", Toast.LENGTH_SHORT).show()
+        val statusResId = if (newValue) R.string.dark_mode_enabled else R.string.dark_mode_disabled
+        Toast.makeText(
+            requireContext(),
+            getString(R.string.setting_title_status_format, title, getString(statusResId)),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     // applySavedDarkMode removed - handled by MainActivity and ThemeManager
@@ -98,7 +107,11 @@ class SettingsFragment : Fragment() {
                 } ?: 0
             }
             if (isAdded) {
-                Toast.makeText(requireContext(), "Kesh tozalandi: $deletedCount fayl", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.cache_cleared_format, deletedCount),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -117,26 +130,27 @@ class SettingsFragment : Fragment() {
     private fun showAboutDialog() {
         val versionName = getAppVersionName()
         AlertDialog.Builder(requireContext())
-            .setTitle("Ilova haqida")
-            .setMessage("Astronomy AR\nVersiya $versionName\n\nQuyosh tizimini ARda o'rganish uchun mo'ljallangan.")
-            .setPositiveButton("Yopish", null)
+            .setTitle(R.string.about_title)
+            .setMessage(getString(R.string.about_message_format, versionName))
+            .setPositiveButton(R.string.dialog_close, null)
             .show()
     }
 
     private fun getAppVersionName(): String {
         val context = requireContext()
+        val unknown = getString(R.string.version_unknown)
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.packageManager.getPackageInfo(
                     context.packageName,
                     android.content.pm.PackageManager.PackageInfoFlags.of(0L)
-                ).versionName ?: "Noma'lum"
+                ).versionName ?: unknown
             } else {
                 @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Noma'lum"
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: unknown
             }
         } catch (e: Exception) {
-            "Noma'lum"
+            unknown
         }
     }
 }

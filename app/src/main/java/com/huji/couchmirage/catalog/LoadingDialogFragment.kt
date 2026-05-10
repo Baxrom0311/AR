@@ -14,6 +14,12 @@ import com.huji.couchmirage.R
 
 class LoadingDialogFragment : DialogFragment() {
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Moved from onCreateView so the dialog's cancelable state is set
+        // during the correct lifecycle phase, before the dialog is shown.
+        isCancelable = false
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -22,7 +28,6 @@ class LoadingDialogFragment : DialogFragment() {
     ): View? {
         dialog?.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog?.window?.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.toDrawable())
-        isCancelable = false
         return inflater.inflate(R.layout.items_loading_animation, container, false)
     }
 

@@ -99,7 +99,7 @@ class ARCompareActivity : AppCompatActivity() {
     private fun isSceneReady(showToast: Boolean = true): Boolean {
         if (::sceneView.isInitialized) return true
         if (showToast) {
-            Toast.makeText(this, "AR sessiyasi hali tayyor emas", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.ar_session_not_ready, Toast.LENGTH_SHORT).show()
         }
         return false
     }
@@ -113,7 +113,7 @@ class ARCompareActivity : AppCompatActivity() {
         checkIntentData()
 
         if (!isArSupportedOnDevice()) {
-            Toast.makeText(this, "Qurilmada ARCore qo'llab-quvvatlanmaydi", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.ar_not_supported, Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -164,7 +164,11 @@ class ARCompareActivity : AppCompatActivity() {
         val ids = intent.getStringArrayListExtra("item_ids")
         if (ids != null && ids.isNotEmpty()) {
             if (ids.size > MAX_COMPARE_MODELS) {
-                Toast.makeText(this, "Maksimal $MAX_COMPARE_MODELS ta obyekt solishtiriladi", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    getString(R.string.ar_compare_max_items, MAX_COMPARE_MODELS),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             loadSelectedBodies(ArrayList(ids.take(MAX_COMPARE_MODELS)))
         }
@@ -189,7 +193,7 @@ class ARCompareActivity : AppCompatActivity() {
                             updateSelectedChips()
 
                             if (selectedBodies.isNotEmpty()) {
-                                Toast.makeText(this, "Joylarni aniqlash uchun telefonni harakatlantiring va ekranga bosing", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this, R.string.ar_compare_tip_long, Toast.LENGTH_LONG).show()
                             }
                         }
                     }
@@ -275,7 +279,7 @@ class ARCompareActivity : AppCompatActivity() {
                     }
 
                     if (selectedBodies.isEmpty()) {
-                        Toast.makeText(this, "Avval sayyora tanlang", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, R.string.ar_compare_select_first, Toast.LENGTH_SHORT).show()
                     } else if (hitResult != null) {
                          if (anchorNode != null) {
                               clearAllModels()
@@ -309,7 +313,7 @@ class ARCompareActivity : AppCompatActivity() {
         if (!isSceneReady()) return
         val session = sceneView.session ?: return
         if (session.getAllTrackables(Plane::class.java).isEmpty()) {
-             Toast.makeText(this, "Kamerani harakatga keltiring", Toast.LENGTH_SHORT).show()
+             Toast.makeText(this, R.string.move_phone_shorter, Toast.LENGTH_SHORT).show()
         }
 
         if (anchorNode != null) {
@@ -327,7 +331,7 @@ class ARCompareActivity : AppCompatActivity() {
         anchorNode = newAnchorNode
         
         placeAllModels(isAir = true)
-        Toast.makeText(this, "Modellar fazoga joylashtirildi!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.models_placed_in_air, Toast.LENGTH_SHORT).show()
     }
 
     private fun setupListeners() {
@@ -372,7 +376,7 @@ class ARCompareActivity : AppCompatActivity() {
             onError = {
                 runOnUiThread {
                     loadingOverlay.visibility = View.GONE
-                    Toast.makeText(this, "Ma'lumotlarni yuklashda xatolik", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.ar_compare_data_load_error, Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -389,7 +393,11 @@ class ARCompareActivity : AppCompatActivity() {
         val adapter = PlanetSelectorAdapter(bodies, selectedIds) { _, body, isSelected ->
             if (isSelected) {
                 if (!selectedIds.contains(body.id) && selectedIds.size >= MAX_COMPARE_MODELS) {
-                    Toast.makeText(this, "Maksimal $MAX_COMPARE_MODELS ta obyekt tanlang", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.ar_compare_max_select, MAX_COMPARE_MODELS),
+                        Toast.LENGTH_SHORT
+                    ).show()
                     return@PlanetSelectorAdapter false
                 }
                 selectedIds.add(body.id)
@@ -401,18 +409,22 @@ class ARCompareActivity : AppCompatActivity() {
         recyclerView.adapter = adapter
         
         AlertDialog.Builder(this, androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
-            .setTitle("Sayyoralarni tanlang")
+            .setTitle(R.string.ar_compare_select_title)
             .setView(dialogView)
-            .setPositiveButton("Qo'shish") { _, _ ->
+            .setPositiveButton(R.string.dialog_add) { _, _ ->
                 if (selectedIds.size > MAX_COMPARE_MODELS) {
-                    Toast.makeText(this, "Maksimal $MAX_COMPARE_MODELS ta obyekt tanlang", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        getString(R.string.ar_compare_max_select, MAX_COMPARE_MODELS),
+                        Toast.LENGTH_SHORT
+                    ).show()
                     return@setPositiveButton
                 }
                 selectedBodies.clear()
                 selectedBodies.addAll(bodies.filter { selectedIds.contains(it.id) })
                 updateSelectedChips()
             }
-            .setNegativeButton("Bekor", null)
+            .setNegativeButton(R.string.dialog_cancel, null)
             .show()
     }
 
@@ -490,13 +502,14 @@ class ARCompareActivity : AppCompatActivity() {
             return
         }
 
-        if (body.modelUrl.isNullOrEmpty()) {
+        val modelUrl = body.modelUrl
+        if (modelUrl.isNullOrEmpty()) {
             onComplete()
             return
         }
 
         val modelCacheDir = File(cacheDir, "models").apply { mkdirs() }
-        val localFile = File(modelCacheDir, ModelCacheHelper.buildCacheFileName(body.modelUrl!!))
+        val localFile = File(modelCacheDir, ModelCacheHelper.buildCacheFileName(modelUrl))
 
         if (localFile.exists() && localFile.length() > 0) {
             buildAndPlaceModel(localFile, index, placementId, isAir, onComplete)
@@ -505,7 +518,7 @@ class ARCompareActivity : AppCompatActivity() {
                 runCatching { localFile.delete() }
             }
             ModelDownloadHelper.downloadToFile(
-                modelUrl = body.modelUrl!!,
+                modelUrl = modelUrl,
                 targetFile = localFile,
                 onSuccess = {
                     buildAndPlaceModel(localFile, index, placementId, isAir, onComplete)
@@ -671,7 +684,7 @@ class ARCompareActivity : AppCompatActivity() {
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastInsideWarningMs >= INSIDE_WARNING_COOLDOWN_MS) {
                     lastInsideWarningMs = now
-                    Toast.makeText(this, "Siz model ichida qolib ketdingiz, orqaga yuring", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.inside_model_warning, Toast.LENGTH_SHORT).show()
                 }
                 return
             }

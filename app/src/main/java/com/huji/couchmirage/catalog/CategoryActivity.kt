@@ -47,7 +47,7 @@ class CategoryActivity : AppCompatActivity() {
         recyclerView.visibility = View.GONE
         errorTextView.visibility = View.GONE
         
-        titleTextView.text = categoryName ?: "Kategoriya"
+        titleTextView.text = categoryName ?: getString(R.string.category_placeholder)
         
         findViewById<View>(R.id.btn_back).setOnClickListener {
             finish()
@@ -57,10 +57,11 @@ class CategoryActivity : AppCompatActivity() {
         recyclerView.layoutManager = GridLayoutManager(this, 2)
         
         // Load Data
-        if (categoryId != null) {
-            loadCelestialBodies(categoryId!!)
+        val id = categoryId
+        if (!id.isNullOrBlank()) {
+            loadCelestialBodies(id)
         } else {
-            showError("Kategoriya ID topilmadi")
+            showError(getString(R.string.category_id_not_found))
         }
     }
     
@@ -72,14 +73,14 @@ class CategoryActivity : AppCompatActivity() {
             onSuccess = { items ->
                 progressBar.visibility = View.GONE
                 if (items.isEmpty()) {
-                    showError("Bu kategoriyada hech narsa yo'q")
+                    showError(getString(R.string.category_empty))
                 } else {
                     setupRecyclerView(items)
                 }
             },
             onError = { e ->
                 progressBar.visibility = View.GONE
-                showError("Xatolik: ${e.message}")
+                showError(getString(R.string.error_generic_with_message, e.message ?: ""))
             }
         )
     }

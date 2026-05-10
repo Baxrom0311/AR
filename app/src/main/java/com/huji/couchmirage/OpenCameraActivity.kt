@@ -3,7 +3,9 @@ package com.huji.couchmirage
 import android.annotation.SuppressLint
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
@@ -33,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileOutputStream
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,6 +49,8 @@ class OpenCameraActivity : AppCompatActivity() {
     
     private val TAG = "OpenCameraActivity"
     private val CAMERA_PERMISSION_REQUEST_CODE = 1001
+    private val STORAGE_PERMISSION_REQUEST_CODE = 1003
+    private val PIXEL_COPY_TIMEOUT_MS = 5_000L
 
     private lateinit var sceneView: ARSceneView
     var file: File? = null
@@ -86,7 +91,7 @@ class OpenCameraActivity : AppCompatActivity() {
         checkIntentForModel()
 
         if (!isArSupportedOnDevice()) {
-            Toast.makeText(this, "Qurilmada ARCore qo'llab-quvvatlanmaydi", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.ar_not_supported, Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -119,12 +124,21 @@ class OpenCameraActivity : AppCompatActivity() {
     
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                initializeAR()
-            } else {
-                Toast.makeText(this, R.string.camera_permission_required, Toast.LENGTH_LONG).show()
-                finish()
+        when (requestCode) {
+            CAMERA_PERMISSION_REQUEST_CODE -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    initializeAR()
+                } else {
+                    Toast.makeText(this, R.string.camera_permission_required, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+            }
+            STORAGE_PERMISSION_REQUEST_CODE -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    takeScreenshot()
+                } else {
+                    Toast.makeText(this, R.string.storage_permission_required, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -210,7 +224,11 @@ class OpenCameraActivity : AppCompatActivity() {
             
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize AR SceneView", e)
-            Toast.makeText(this, "AR initialization failed: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                getString(R.string.ar_init_failed, e.message ?: ""),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -306,7 +324,7 @@ class OpenCameraActivity : AppCompatActivity() {
         if (resolvedFile != null) {
             file = resolvedFile
             isModelLoaded = true
-            Toast.makeText(this, "Model valid", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.model_valid, Toast.LENGTH_SHORT).show()
             
             if (intent.getBooleanExtra("auto_place", false)) {
                 autoPlaceRequested = true
@@ -375,13 +393,17 @@ class OpenCameraActivity : AppCompatActivity() {
              // If the user hit a plane, show shadows.
              val hitIsPlane = bestHit.trackable is Plane
              placeModel(anchor, isAir = !hitIsPlane, existingAnchorNode = newAnchorNode)
-             Toast.makeText(this, if (hitIsPlane) "Yuzaga joylashtirildi (Barqaror)" else "Nuqtaga joylashtirildi", Toast.LENGTH_SHORT).show()
+             Toast.makeText(
+                this,
+                if (hitIsPlane) R.string.placed_on_surface_stable else R.string.placed_on_point,
+                Toast.LENGTH_SHORT
+            ).show()
              return
          }
 
          // 2. Fallback: Place in front of camera (Floating) if no surface found
          if (session.getAllTrackables(Plane::class.java).isEmpty()) {
-             Toast.makeText(this, "Yaxshiroq joylashtirish uchun telefonni harakatlantiring", Toast.LENGTH_SHORT).show()
+             Toast.makeText(this, R.string.move_phone_to_detect, Toast.LENGTH_SHORT).show()
          }
          
          val camera = frame.camera
@@ -392,7 +414,7 @@ class OpenCameraActivity : AppCompatActivity() {
          sceneView.addChildNode(newAnchorNode)
          
          placeModel(anchor, isAir = true, existingAnchorNode = newAnchorNode)
-         Toast.makeText(this, "Fazoga joylashtirildi", Toast.LENGTH_SHORT).show()
+         Toast.makeText(this, R.string.placed_in_air, Toast.LENGTH_SHORT).show()
     }
 
     private fun placeModel(anchor: com.google.ar.core.Anchor?, isAir: Boolean, existingAnchorNode: AnchorNode? = null) {
@@ -480,7 +502,7 @@ class OpenCameraActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 if (requestId != placementRequestId) return@launch
                 Log.e(TAG, "Failed to load model", e)
-                Toast.makeText(this@OpenCameraActivity, "Model yuklanmadi", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@OpenCameraActivity, R.string.model_load_failed, Toast.LENGTH_SHORT).show()
                 if (modelFile.absolutePath.startsWith(File(cacheDir, "models").absolutePath)) {
                     runCatching { modelFile.delete() }
                 }
@@ -508,7 +530,7 @@ class OpenCameraActivity : AppCompatActivity() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastInsideWarningMs < INSIDE_WARNING_COOLDOWN_MS) return
         lastInsideWarningMs = now
-        Toast.makeText(this, "Siz model ichida qolib ketdingiz, orqaga yuring", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.inside_model_warning, Toast.LENGTH_SHORT).show()
     }
 
     private fun onClear(invalidatePlacementRequest: Boolean = true) {
@@ -533,7 +555,7 @@ class OpenCameraActivity : AppCompatActivity() {
                 placeModelInAir()
             } else {
                 isRepositionMode = true
-                Toast.makeText(this, "Yangi joyni bosing", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.tap_new_location, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -552,16 +574,41 @@ class OpenCameraActivity : AppCompatActivity() {
             takeScreenshot()
         }
     }
+
+    /**
+     * On API < 29 writing via [MediaStore.Images.Media.EXTERNAL_CONTENT_URI]
+     * still requires WRITE_EXTERNAL_STORAGE. On API >= 29 scoped storage
+     * handles it and no runtime permission is needed.
+     */
+    private fun ensureStoragePermissionOrRequest(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
+        val granted = ActivityCompat.checkSelfPermission(
+            this,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return true
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+            STORAGE_PERMISSION_REQUEST_CODE
+        )
+        return false
+    }
     
     private fun takeScreenshot() {
         if (!::sceneView.isInitialized) {
-            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!ensureStoragePermissionOrRequest()) {
+            // Will retry after permission result.
             return
         }
 
         val view = sceneView
         if (view.width <= 0 || view.height <= 0) {
-            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -577,55 +624,100 @@ class OpenCameraActivity : AppCompatActivity() {
             handlerThread = pixelCopyThread
             pixelCopyThread.start()
             val threadClosed = AtomicBoolean(false)
+            val callbackFired = AtomicBoolean(false)
+            val pixelCopyHandler = android.os.Handler(pixelCopyThread.looper)
+            val mainHandler = android.os.Handler(mainLooper)
             val closeThread = {
                 if (threadClosed.compareAndSet(false, true)) {
                     pixelCopyThread.quitSafely()
                 }
             }
 
+            // Safety net: if the vendor PixelCopy implementation never fires the
+            // callback (seen on some OEMs), release the thread after a timeout.
+            val timeoutRunnable = Runnable {
+                if (callbackFired.compareAndSet(false, true)) {
+                    Log.w(TAG, "PixelCopy timed out after $PIXEL_COPY_TIMEOUT_MS ms")
+                    Toast.makeText(
+                        this@OpenCameraActivity,
+                        "Screenshot olinmadi",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    closeThread()
+                }
+            }
+            mainHandler.postDelayed(timeoutRunnable, PIXEL_COPY_TIMEOUT_MS)
+
             android.view.PixelCopy.request(view, bitmap, { copyResult ->
+                if (!callbackFired.compareAndSet(false, true)) {
+                    // Timed out already — bitmap is considered stale, drop it.
+                    return@request
+                }
+                mainHandler.removeCallbacks(timeoutRunnable)
                 try {
                     if (copyResult == android.view.PixelCopy.SUCCESS) {
-                        runOnUiThread {
-                            saveScreenshot(bitmap)
-                        }
+                        runOnUiThread { saveScreenshot(bitmap) }
                     } else {
                         runOnUiThread {
-                            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@OpenCameraActivity, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
                         }
                     }
                 } finally {
                     closeThread()
                 }
-            }, android.os.Handler(pixelCopyThread.looper))
+            }, pixelCopyHandler)
         } catch (e: Exception) {
             handlerThread?.quitSafely()
             Log.e(TAG, "PixelCopy request failed", e)
-            Toast.makeText(this, "Screenshot olinmadi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_failed, Toast.LENGTH_SHORT).show()
         }
     }
     
     private fun saveScreenshot(bitmap: android.graphics.Bitmap) {
         try {
             val filename = "AstronomyAR_${System.currentTimeMillis()}.jpg"
-            val contentValues = android.content.ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AstronomyAR")
-            }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-            uri?.let {
-                contentResolver.openOutputStream(it)?.use { outputStream ->
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
-                }
-                Toast.makeText(this, "Rasm saqlandi: Galereya/AstronomyAR", Toast.LENGTH_SHORT).show()
-            } ?: run {
-                Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                saveScreenshotScopedStorage(bitmap, filename)
+            } else {
+                @Suppress("DEPRECATION")
+                saveScreenshotLegacy(bitmap, filename)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error saving screenshot", e)
-            Toast.makeText(this, "Saqlashda xato", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.screenshot_save_error, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun saveScreenshotScopedStorage(bitmap: android.graphics.Bitmap, filename: String) {
+        val contentValues = android.content.ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AstronomyAR")
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+        if (uri == null) {
+            Toast.makeText(this, R.string.screenshot_save_error, Toast.LENGTH_SHORT).show()
+            return
+        }
+        contentResolver.openOutputStream(uri)?.use { outputStream ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
+        }
+        Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveScreenshotLegacy(bitmap: android.graphics.Bitmap, filename: String) {
+        val picturesDir = Environment.getExternalStoragePublicDirectory(
+            Environment.DIRECTORY_PICTURES
+        )
+        val targetDir = File(picturesDir, "AstronomyAR").apply { mkdirs() }
+        val file = File(targetDir, filename)
+        FileOutputStream(file).use { outputStream ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, outputStream)
+        }
+        // Make the image appear in the Gallery immediately.
+        MediaStore.Images.Media.insertImage(contentResolver, file.absolutePath, filename, null)
+        Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
     }
 
     private fun tryAutoPlaceModel() {

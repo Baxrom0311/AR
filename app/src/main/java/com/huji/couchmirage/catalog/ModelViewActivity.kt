@@ -142,10 +142,12 @@ class ModelViewActivity : AppCompatActivity() {
         setupScaleControls()
         setupBackButton()
         
-        // Prevent touch events on controls panel from passing to SceneView
+        // Prevent touch events on controls panel from passing to SceneView.
+        // We consume the event here but still forward a click event so that
+        // accessibility services (e.g. TalkBack) get notified.
         findViewById<android.view.View>(R.id.controls_panel).setOnTouchListener { view, event ->
-            if (event.action == MotionEvent.ACTION_UP) {
-                view.performClick()
+            when (event.action) {
+                MotionEvent.ACTION_UP -> view.performClick()
             }
             true
         }
@@ -155,7 +157,11 @@ class ModelViewActivity : AppCompatActivity() {
             Log.d(TAG, "Loading model from: ${file.absolutePath}")
             loadModel(file)
         } else {
-            val errorMsg = if (file == null) "Model file not provided" else "Model file not found: ${file.absolutePath}"
+            val errorMsg = if (file == null) {
+                getString(R.string.model_file_not_provided)
+            } else {
+                getString(R.string.model_file_not_found, file.absolutePath)
+            }
             Toast.makeText(this, errorMsg, Toast.LENGTH_LONG).show()
             Log.e(TAG, errorMsg)
             finish()
@@ -353,14 +359,12 @@ class ModelViewActivity : AppCompatActivity() {
     private fun loadModel(file: File) {
           lifecycleScope.launch {
               try {
-                  if (modelNode != null) {
-                      sceneView.removeChildNode(modelNode!!)
-                      modelNode = null
-                  }
+                  modelNode?.let { sceneView.removeChildNode(it) }
+                  modelNode = null
 
                   // Auto-scale to fit roughly 0.8m visual size
                   val instance = sceneView.modelLoader.createModelInstance(file)
-                  modelNode = ModelNode(
+                  val node = ModelNode(
                       modelInstance = instance,
                       scaleToUnits = TARGET_MODEL_SIZE_M,
                       centerOrigin = Position(0.0f, 0.0f, 0.0f)
@@ -369,21 +373,26 @@ class ModelViewActivity : AppCompatActivity() {
                       position = Position(0f, 0f, 0f)
                       rotation = Rotation(0f, 0f, 0f)
                   }
+                  modelNode = node
                   
                   // Critical Fix: Capture the auto-calculated scale as our base!
                   // If model was huge (1000m), scaleToUnits made it tiny (0.0005).
                   // We must use THAT as base, not 1.0f.
-                  baseScale = modelNode?.scale?.x ?: 1.0f
+                  baseScale = node.scale.x
                   
                   // Apply initial multiplier (1.0x relative to auto-fit size)
                   applyScale()
                   
-                  sceneView.addChildNode(modelNode!!)
-                  Toast.makeText(this@ModelViewActivity, "Model yuklandi ✓", Toast.LENGTH_SHORT).show()
+                  sceneView.addChildNode(node)
+                  Toast.makeText(this@ModelViewActivity, R.string.model_loaded_ok, Toast.LENGTH_SHORT).show()
                   
               } catch (e: Exception) {
                   Log.e(TAG, "Unable to load model", e)
-                  Toast.makeText(this@ModelViewActivity, "Xato: ${e.message}", Toast.LENGTH_LONG).show()
+                  Toast.makeText(
+                      this@ModelViewActivity,
+                      getString(R.string.model_error_with_message, e.message ?: ""),
+                      Toast.LENGTH_LONG
+                  ).show()
               }
           }
     }
